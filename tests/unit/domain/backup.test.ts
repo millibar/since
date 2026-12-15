@@ -22,7 +22,8 @@ function tampered(mutate: (data: Record<string, unknown>) => void): string {
   mutate(data);
   return JSON.stringify(data);
 }
-const firstItem = (data: Record<string, unknown>) => (data.items as Record<string, unknown>[])[0]!;
+const firstItem = (data: Record<string, unknown>) =>
+  (data.items as Record<string, unknown>[])[0] as Record<string, unknown>;
 
 describe('F-DATA-02 バックアップの書き出し形式', () => {
   it('アプリ識別子・形式バージョン・書き出し日時・settings・items を含む', () => {
