@@ -13,7 +13,7 @@ import {
   resolveIcon,
 } from '../../domain/catalog';
 import { parseDateTimeLocal, toDateTimeLocal } from '../../domain/dateLabel';
-import { PRESETS, type Preset } from '../../domain/presets';
+import type { Preset } from '../../domain/presets';
 import { quickPick, validateRecordTime } from '../../domain/recordTime';
 import type { Item } from '../../domain/types';
 import { validateMemo, validateName } from '../../domain/validate';
@@ -63,13 +63,6 @@ const LAST_OPTIONS: { kind: LastKind; label: string }[] = [
   { kind: 'custom', label: '日時指定' },
   { kind: 'none', label: '未記録' },
 ];
-
-function applyPreset(p: Preset) {
-  name = p.name;
-  icon = p.icon;
-  color = p.color;
-  nameError = '';
-}
 
 function lastDone(now: number): { ok: true; history: number[] } | { ok: false; error: string } {
   switch (lastKind) {
@@ -125,22 +118,6 @@ function submit(e: SubmitEvent) {
   </div>
   {#if nameError}
     <p class="error" id="name-error" role="alert">{nameError}</p>
-  {/if}
-
-  {#if mode === 'add'}
-    <div class="presets">
-      <p class="group-title">プリセットから選ぶ</p>
-      <ul>
-        {#each PRESETS as p (p.name)}
-          <li>
-            <button class="preset" type="button" onclick={() => applyPreset(p)}>
-              <IconBadge icon={p.icon} color={p.color} size={28} />
-              <span>{p.name}</span>
-            </button>
-          </li>
-        {/each}
-      </ul>
-    </div>
   {/if}
 
   <div class="group">
@@ -283,28 +260,6 @@ textarea[aria-invalid="true"] {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.presets ul {
-  display: flex;
-  gap: 8px;
-  margin: 8px -16px 0;
-  padding: 0 16px 4px;
-  overflow-x: auto;
-  list-style: none;
-  scrollbar-width: none;
-}
-.preset {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px 0 8px;
-  border-radius: 22px;
-  background: var(--cell);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* ネイティブのラジオは見た目だけ隠す（キーボード操作・読み上げはそのまま） */

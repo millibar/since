@@ -81,7 +81,7 @@ export const ICON_LABELS: Record<IconId, string> = {
   lightbulb: '電球',
   filter: 'フィルター',
   'washing-machine': '洗濯機',
-  cat: '猫',
+  cat: '肉球',
   dog: '犬',
   fish: '魚',
   shoe: '靴',

@@ -198,13 +198,11 @@ describe('F-EDIT-04 F-LIST-05 プリセット', () => {
     expect(within(dialog).getByRole('radio', { name: '黄色' })).toBeChecked();
   });
 
-  it('追加シートの中のプリセットからも選べる', async () => {
+  it('追加シートにはプリセットの選択欄を出さない（空状態のプリセットのみ）', async () => {
     await renderApp([barber()]);
     const dialog = await openAdd();
-    await fireEvent.click(within(dialog).getByRole('button', { name: '歯医者' }));
-    expect(within(dialog).getByLabelText('名前')).toHaveValue('歯医者');
-    expect(within(dialog).getByRole('radio', { name: '歯' })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: '青' })).toBeChecked();
+    expect(within(dialog).queryByText('プリセットから選ぶ')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: '歯医者' })).not.toBeInTheDocument();
   });
 });
 

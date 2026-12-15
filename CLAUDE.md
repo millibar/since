@@ -4,7 +4,7 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書 v0.3（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v0.4（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
 - `docs/test-plan.md` — テスト計画 v0.2（要件 ID ⇔ テストケースの対応表。承認済み）

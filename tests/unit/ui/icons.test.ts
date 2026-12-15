@@ -43,6 +43,9 @@ describe('アイコン・色の日本語名（スクリーンリーダー用）'
     for (const id of ICON_IDS) expect(ICON_LABELS[id]).toBeTruthy();
     expect(new Set(Object.values(ICON_LABELS)).size).toBe(ICON_IDS.length);
   });
+  it('cat のアイコンは「肉球」', () => {
+    expect(ICON_LABELS.cat).toBe('肉球');
+  });
   it('すべての色に名前がある', () => {
     for (const id of COLOR_IDS) expect(COLOR_LABELS[id]).toBeTruthy();
   });

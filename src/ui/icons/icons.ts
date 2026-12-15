@@ -263,8 +263,16 @@ export const ICONS: Record<IconId, IconLayer[]> = {
   ],
   cat: [
     {
-      fill: [fill('M4 3.5l4.6 4.1a9.6 9.6 0 0 1 6.8 0L20 3.5v9a8 8 0 0 1-16 0Z')],
-      cut: [fill(circle(9, 12.5, 1.3)), fill(circle(15, 12.5, 1.3)), fill('M10.8 15.6h2.4L12 17Z')],
+      // 肉球（ID は互換性のため cat のまま）
+      fill: [
+        fill(
+          'M12 11.6c-2.7 0-5.8 3.5-5.8 6.2c0 2 1.5 3.2 3.3 3.2c1.1 0 1.7-.6 2.5-.6s1.4.6 2.5.6c1.8 0 3.3-1.2 3.3-3.2c0-2.7-3.1-6.2-5.8-6.2Z',
+        ),
+        fill(ellipse(4.6, 11, 2.1, 2.6)),
+        fill(ellipse(9, 6.1, 2.2, 2.8)),
+        fill(ellipse(15, 6.1, 2.2, 2.8)),
+        fill(ellipse(19.4, 11, 2.1, 2.6)),
+      ],
     },
   ],
   dog: [
