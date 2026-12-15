@@ -105,9 +105,9 @@ tests/
 |---|---|---|
 | gray | `#6b7280` | `#a1a1aa` |
 | red | `#dc2626` | `#f87171` |
-| orange | `#ea580c` | `#fb923c` |
-| yellow | `#b88a00` | `#facc15` |
-| green | `#16a34a` | `#4ade80` |
+| orange | `#e3550c` | `#fb923c` |
+| yellow | `#a97f00` | `#facc15` |
+| green | `#159946` | `#4ade80` |
 | teal | `#0d9488` | `#2dd4bf` |
 | blue | `#2563eb` | `#60a5fa` |
 | indigo | `#4f46e5` | `#818cf8` |
