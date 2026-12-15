@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/svelte';
+import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { PRESETS } from '../../src/domain/presets';
 import { cardNames, DAY, getCard, HOUR, MIN, makeItem, NOW, renderApp } from './helpers';
@@ -61,14 +61,6 @@ describe('F-LIST-05 空状態', () => {
     for (const p of PRESETS) {
       expect(screen.getByRole('button', { name: p.name })).toBeInTheDocument();
     }
-  });
-
-  it('プリセットをタップすると追加の処理が始まる（M4 では未記録の項目として追加、M6 で追加シートに置き換え）', async () => {
-    const { repo } = await renderApp();
-    await fireEvent.click(screen.getByRole('button', { name: '床屋' }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(getCard('床屋')).toHaveTextContent('未記録');
-    expect((await repo.listItems()).map((i) => i.name)).toEqual(['床屋']);
   });
 });
 

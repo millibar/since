@@ -1,0 +1,274 @@
+import { fireEvent, screen, within } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { COLOR_IDS, COLOR_LABELS, ICON_IDS } from '../../src/domain/catalog';
+import { cardNames, DAY, getCard, makeItem, NOW, renderApp } from './helpers';
+
+const at = (y: number, mo: number, d: number, h = 0, mi = 0) =>
+  new Date(y, mo - 1, d, h, mi).getTime();
+
+async function flush() {
+  await vi.advanceTimersByTimeAsync(0);
+}
+
+async function openAdd() {
+  await fireEvent.click(screen.getByRole('button', { name: '項目を追加' }));
+  await flush();
+  return screen.getByRole('dialog', { name: '項目を追加' });
+}
+
+async function openEdit(name: string) {
+  await fireEvent.click(screen.getByText(name, { selector: '.name' }));
+  await flush();
+  const detail = screen.getByRole('dialog', { name });
+  await fireEvent.click(within(detail).getByRole('button', { name: '編集' }));
+  await vi.advanceTimersByTimeAsync(1_000);
+  return screen.getByRole('dialog', { name: '項目を編集' });
+}
+
+async function type(dialog: HTMLElement, label: string, value: string) {
+  await fireEvent.input(within(dialog).getByLabelText(label), { target: { value } });
+}
+
+async function closedAll() {
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+}
+
+const barber = () =>
+  makeItem('a', {
+    name: '床屋',
+    icon: 'scissors',
+    color: 'teal',
+    memo: '駅前',
+    history: [NOW - 23 * DAY],
+    order: 0,
+  });
+
+describe('F-EDIT-01 追加', () => {
+  it('右下の ＋ ボタンで追加シートが開く', async () => {
+    await renderApp([barber()]);
+    expect(await openAdd()).toBeInTheDocument();
+  });
+
+  it('空状態からも ＋ ボタンで追加できる', async () => {
+    await renderApp();
+    expect(await openAdd()).toBeInTheDocument();
+  });
+
+  it('新しい項目は手動並び順の先頭に入る', async () => {
+    await renderApp([barber(), makeItem('b', { name: '歯医者', order: 1 })]);
+    const dialog = await openAdd();
+    await type(dialog, '名前', '水やり');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    expect(cardNames()).toEqual(['水やり', '床屋', '歯医者']);
+  });
+});
+
+describe('F-EDIT-02 入力（アイコン・色・名前・メモ）', () => {
+  it('入力した内容で保存される', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', ' 電池交換 ');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '電池' }));
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '黄色' }));
+    await type(dialog, 'メモ', '単3 を 4 本');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '未記録' }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    const [item] = await repo.listItems();
+    expect(item).toMatchObject({
+      name: '電池交換',
+      icon: 'battery',
+      color: 'yellow',
+      memo: '単3 を 4 本',
+      history: [],
+      createdAt: NOW,
+    });
+    expect(getCard('電池交換').querySelector('[data-icon="battery"]')).not.toBeNull();
+  });
+
+  it('編集では既存の値が入った状態で開き、保存すると詳細に戻る', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    expect(within(dialog).getByLabelText('名前')).toHaveValue('床屋');
+    expect(within(dialog).getByLabelText('メモ')).toHaveValue('駅前');
+    expect(within(dialog).getByRole('radio', { name: 'はさみ' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: '青緑' })).toBeChecked();
+
+    await type(dialog, '名前', 'ヘアカット');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: 'ピンク' }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await repo.getItem('a')).toMatchObject({
+      name: 'ヘアカット',
+      color: 'pink',
+      icon: 'scissors',
+      history: [NOW - 23 * DAY],
+      order: 0,
+    });
+    expect(screen.getByRole('dialog', { name: 'ヘアカット' })).toBeInTheDocument();
+  });
+
+  it('キャンセル（閉じる）すると変更は保存されない', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', '変更');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await repo.getItem('a'))?.name).toBe('床屋');
+  });
+
+  it('メモが 201 文字ならエラー', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await type(dialog, 'メモ', 'a'.repeat(201));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await flush();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'メモは200文字以内で入力してください',
+    );
+  });
+});
+
+describe('F-EDIT-03 最後にやった日時（追加時のみ）', () => {
+  it.each([
+    ['今', [NOW]],
+    ['昨日', [at(2026, 12, 14, 10)]],
+    ['未記録', []],
+  ])('「%s」', async (label, history) => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: label }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    expect((await repo.listItems())[0]?.history).toEqual(history);
+  });
+
+  it('「昨日」で追加すると、一覧の経過が「1日」になる（表示中の現在時刻を更新する）', async () => {
+    await renderApp();
+    vi.setSystemTime(NOW + 10_000); // 一覧の最終更新から少し時間がたっている
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '昨日' }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    expect(getCard('床屋')).toHaveTextContent('1日');
+  });
+
+  it('「日時指定」で入力した日時になる。未来ならエラー', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '日時指定' }));
+    await type(dialog, '最後にやった日時', '2026-12-16T09:00');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await flush();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('未来の日時は記録できません');
+    await type(dialog, '最後にやった日時', '2026-11-03T08:15');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    expect((await repo.listItems())[0]?.history).toEqual([at(2026, 11, 3, 8, 15)]);
+  });
+
+  it('既定は「今」', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    expect(within(dialog).getByRole('radio', { name: '今' })).toBeChecked();
+  });
+
+  it('編集画面には出ない', async () => {
+    await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    expect(within(dialog).queryByRole('radio', { name: '未記録' })).not.toBeInTheDocument();
+  });
+});
+
+describe('F-EDIT-04 F-LIST-05 プリセット', () => {
+  it('空状態のプリセットをタップすると、名前・アイコン・色が入った追加シートが開く', async () => {
+    await renderApp();
+    await fireEvent.click(screen.getByRole('button', { name: '電池交換' }));
+    await flush();
+    const dialog = screen.getByRole('dialog', { name: '項目を追加' });
+    expect(within(dialog).getByLabelText('名前')).toHaveValue('電池交換');
+    expect(within(dialog).getByRole('radio', { name: '電池' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: '黄色' })).toBeChecked();
+  });
+
+  it('追加シートにはプリセットの選択欄を出さない（空状態のプリセットのみ）', async () => {
+    await renderApp([barber()]);
+    const dialog = await openAdd();
+    expect(within(dialog).queryByText('プリセットから選ぶ')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: '歯医者' })).not.toBeInTheDocument();
+  });
+});
+
+describe('F-EDIT-05 名前の検証', () => {
+  it('名前が空なら保存できずエラーを表示する', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '   ');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await flush();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('名前を入力してください');
+    expect(await repo.listItems()).toEqual([]);
+    expect(screen.getByRole('dialog', { name: '項目を追加' })).toBeInTheDocument();
+  });
+
+  it('名前の入力欄は aria-invalid になり、直すとエラーが消える', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await flush();
+    expect(within(dialog).getByLabelText('名前')).toHaveAttribute('aria-invalid', 'true');
+    await type(dialog, '名前', '床屋');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('F-EDIT-06 削除', () => {
+  it('編集画面から削除するとシートが閉じ、トーストで取り消すと同じ位置・同じ履歴で戻る', async () => {
+    const { repo } = await renderApp([
+      makeItem('x', { name: '水やり', order: -1 }),
+      barber(),
+      makeItem('b', { name: '歯医者', order: 1 }),
+    ]);
+    const dialog = await openEdit('床屋');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'この項目を削除' }));
+    await closedAll();
+    expect(cardNames()).toEqual(['水やり', '歯医者']);
+    expect(await repo.getItem('a')).toBeUndefined();
+    expect(screen.getByRole('status')).toHaveTextContent('「床屋」を削除しました');
+
+    await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
+    await flush();
+    expect(cardNames()).toEqual(['水やり', '床屋', '歯医者']);
+    expect(await repo.getItem('a')).toEqual(barber());
+  });
+});
+
+describe('F-ICON-05 アイコン・色の選択', () => {
+  it('アイコンはグリッド（40 種）、色はスウォッチ（10 色）のラジオで選ぶ', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    const icons = within(dialog).getByRole('radiogroup', { name: 'アイコン' });
+    const colors = within(dialog).getByRole('radiogroup', { name: '色' });
+    expect(within(icons).getAllByRole('radio')).toHaveLength(ICON_IDS.length);
+    expect(
+      within(colors)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label')),
+    ).toEqual(COLOR_IDS.map((c) => COLOR_LABELS[c]));
+  });
+
+  it('選んだ色でアイコングリッド全体をプレビューする', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    const icons = within(dialog).getByRole('radiogroup', { name: 'アイコン' });
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '紫' }));
+    expect(icons).toHaveAttribute('data-color', 'purple');
+  });
+});

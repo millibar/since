@@ -13,6 +13,7 @@
   --toast-accent: #64d2ff;
   --sheet-bg: #f2f2f7;
   --cell: #ffffff;
+  --segment-selected: #ffffff;
   --fill: rgb(118 118 128 / 0.12);
   --separator: rgb(60 60 67 / 0.14);
   --danger: #d70015;
@@ -46,6 +47,7 @@
     --toast-accent: #64d2ff;
     --sheet-bg: #1c1c1e;
     --cell: #2c2c2e;
+    --segment-selected: #636366;
     --fill: rgb(118 118 128 / 0.24);
     --separator: rgb(84 84 88 / 0.6);
     --danger: #ff6961;

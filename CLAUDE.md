@@ -4,7 +4,7 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書 v0.3（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v0.4（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
 - `docs/test-plan.md` — テスト計画 v0.2（要件 ID ⇔ テストケースの対応表。承認済み）
@@ -50,7 +50,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - M1 雛形（PR #1 でマージ済み）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M4 マージ済み（PR #4）。M5（`feat/m5-detail`）: 詳細シート・履歴編集を実装済み、PR でユーザー確認待ち。以降 M6 から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
+1. M5 マージ済み（PR #5）。M6（`feat/m6-edit-icons`）: 追加・編集シート・アイコン 40 種を実装済み、PR でユーザー確認待ち。以降 M7 から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
 2. マージは PR を作って CI 通過を確認してから（ユーザー確認のうえ `gh pr merge --merge --delete-branch`）
 
 **メモ**
@@ -63,7 +63,8 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
 - 永続化: `src/data/` — `Repository` インターフェース、`openIdbRepository`（DB 名 `since`、v1、stores: `items`(keyPath id) / `meta`(settings)）、`createMemoryRepository`（テスト用）、`withPersistenceRequest`（F-DATA-04）、`createAppRepository()`（本番用の組み立て）。契約テスト `tests/unit/data/repositoryContract.ts` を両実装に適用
 - 状態: `src/app/state.svelte.ts` の `createAppState(repo, clock)`（Svelte 5 runes、items は `$state.raw` で丸ごと置き換え）。UI: `src/ui/components/`、パレットは `src/ui/palette.ts` が正（起動時に CSS 変数 `--color-<id>` として注入）。CSS の `light-dark()` は iOS 17.5 未満で使えないので使わない
-- **暫定動作**: 空状態のプリセットをタップすると未記録の項目を直接追加する（M6 で追加シートを開く動作に置き換える）。アイコンは clock のみ作成済み（M6 で 40 種）
+- アイコン: `src/ui/icons/icons.ts`（レイヤー = 塗り − 抜き（マスク）、線は stroke 指定、ヘルパー circle/rect/line）。`Icon.svelte` は `{@html iconMarkup(...)}`（マスク id は `$props.id()`）。描画範囲は `tests/e2e/icons.spec.ts` が実描画で確認、目視は `node scripts/icon-sheet.ts <png>`
+- 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。詳細 →「編集」→ 保存/閉じるで詳細に戻る、削除で一覧へ
 - 詳細: `BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
 - Biome は Svelte の `<script>` 内を字下げなしで整形する（置換で編集するときは注意）
 - 開発用: `npm run dev` で `/?demo` を開くとサンプルデータが入る。`node scripts/screenshots.ts <出力先>`（開発サーバー起動中）で確認用スクリーンショット

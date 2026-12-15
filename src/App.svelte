@@ -4,7 +4,7 @@ import { flip } from 'svelte/animate';
 import { prefersReducedMotion } from 'svelte/motion';
 import { createAppState } from './app/state.svelte';
 import type { Repository } from './data/repository';
-import { PRESETS } from './domain/presets';
+import { PRESETS, type Preset } from './domain/presets';
 import type { Item } from './domain/types';
 import BottomSheet from './ui/components/BottomSheet.svelte';
 import EmptyState from './ui/components/EmptyState.svelte';
@@ -13,6 +13,7 @@ import IconBadge from './ui/components/IconBadge.svelte';
 import ItemCard from './ui/components/ItemCard.svelte';
 import Toast from './ui/components/Toast.svelte';
 import DetailSheet from './ui/screens/DetailSheet.svelte';
+import EditSheet from './ui/screens/EditSheet.svelte';
 
 /** F-LIST-06: 経過表示を更新する間隔（最低 1 分ごと） */
 const TICK_MS = 15_000;
@@ -38,6 +39,36 @@ function closeDetail() {
   detailId = null;
 }
 
+// 追加・編集シート（F-EDIT-01〜06）。key は開くたびにフォームを作り直すため
+type EditTarget =
+  { mode: 'add'; preset?: Preset; key: number } | { mode: 'edit'; item: Item; key: number };
+let edit = $state.raw<EditTarget | null>(null);
+let editShown = $state.raw<EditTarget | null>(null);
+let editSeq = 0;
+$effect(() => {
+  if (edit) editShown = edit;
+});
+
+function openAdd(preset?: Preset) {
+  edit = { mode: 'add', preset, key: ++editSeq };
+}
+
+function openEdit(item: Item) {
+  detailId = null;
+  edit = { mode: 'edit', item, key: ++editSeq };
+}
+
+/** 編集を閉じたら詳細に戻る（追加・削除のときは一覧に戻る） */
+function closeEdit() {
+  const target = edit;
+  edit = null;
+  if (target?.mode === 'edit' && app.items.some((i) => i.id === target.item.id)) {
+    detailId = target.item.id;
+  }
+}
+
+const sheetOpen = $derived(detailItem !== undefined || edit !== null);
+
 onMount(() => {
   app.load();
   const timer = setInterval(() => app.tick(), TICK_MS);
@@ -54,11 +85,11 @@ onMount(() => {
 });
 </script>
 
-<main inert={detailItem !== undefined}>
+<main inert={sheetOpen}>
   <Header now={app.now} />
   {#if app.loaded}
     {#if app.items.length === 0}
-      <EmptyState presets={PRESETS} onPick={(p) => app.addFromPreset(p)} />
+      <EmptyState presets={PRESETS} onPick={(p) => openAdd(p)} />
     {:else}
       <ul class="list">
         {#each app.sorted as item (item.id)}
@@ -82,6 +113,9 @@ onMount(() => {
       <div class="sheet-header">
         <IconBadge icon={shown.icon} color={shown.color} size={48} />
         <h2 id="detail-title">{shown.name}</h2>
+        <button class="text-button" type="button" onclick={() => shown && openEdit(shown)}>
+          編集
+        </button>
         <button class="close" type="button" aria-label="閉じる" onclick={closeDetail}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -114,6 +148,63 @@ onMount(() => {
   {/if}
 </BottomSheet>
 
+<BottomSheet open={edit !== null} onClose={closeEdit} labelledby="edit-title">
+  {#snippet header()}
+    {#if editShown}
+      <div class="sheet-header">
+        <h2 id="edit-title">{editShown.mode === 'add' ? '項目を追加' : '項目を編集'}</h2>
+        <button class="close" type="button" aria-label="閉じる" onclick={closeEdit}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+    {/if}
+  {/snippet}
+  {#if editShown}
+    {#key editShown.key}
+      {#if editShown.mode === 'add'}
+        <EditSheet
+          mode="add"
+          initial={editShown.preset}
+          getNow={clock}
+          onAdd={(draft) => {
+            app.addItem(draft);
+            edit = null;
+          }}
+        />
+      {:else}
+        {@const id = editShown.item.id}
+        <EditSheet
+          mode="edit"
+          initial={editShown.item}
+          getNow={clock}
+          onSave={async (fields) => {
+            await app.updateItem(id, fields);
+            closeEdit();
+          }}
+          onDelete={() => {
+            edit = null;
+            app.deleteItem(id);
+          }}
+        />
+      {/if}
+    {/key}
+  {/if}
+</BottomSheet>
+
+<button
+  class="fab"
+  type="button"
+  aria-label="項目を追加"
+  inert={sheetOpen}
+  onclick={() => openAdd()}
+>
+  <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+</button>
+
 <Toast toast={app.toast} onUndo={() => app.undo()} />
 
 <style>
@@ -144,6 +235,41 @@ main {
   font-size: 20px;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+.text-button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 700;
+}
+.text-button:active {
+  background: var(--fill);
+}
+.fab {
+  position: fixed;
+  right: max(16px, calc(50vw - 280px + 16px));
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.fab:active {
+  transform: scale(0.92);
+}
+.fab svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
 }
 .close {
   flex: none;

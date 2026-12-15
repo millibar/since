@@ -43,6 +43,10 @@ test.describe('記録と取り消し', () => {
     await openWith(page, []);
     await expect(page.getByText('まだ項目がありません')).toBeVisible();
     await page.getByRole('button', { name: '床屋' }).tap();
+    const dialog = page.getByRole('dialog', { name: '項目を追加' });
+    await expect(dialog.getByLabel('名前')).toHaveValue('床屋');
+    await dialog.getByText('未記録', { exact: true }).tap();
+    await dialog.getByRole('button', { name: '追加する' }).tap();
     await expect(card(page, '床屋')).toContainText('未記録');
   });
 });

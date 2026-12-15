@@ -1,11 +1,11 @@
 <script lang="ts">
-import { DEFAULT_ICON, resolveIcon } from '../../domain/catalog';
-import { ICON_PATHS } from './paths';
+import { resolveIcon } from '../../domain/catalog';
+import { iconMarkup } from './icons';
 
 let { id, size = 24 }: { id: string; size?: number } = $props();
 
+const uid = $props.id();
 const resolved = $derived(resolveIcon(id));
-const path = $derived(ICON_PATHS[resolved] ?? ICON_PATHS[DEFAULT_ICON]);
 </script>
 
 <svg
@@ -17,7 +17,8 @@ const path = $derived(ICON_PATHS[resolved] ?? ICON_PATHS[DEFAULT_ICON]);
   aria-hidden="true"
   focusable="false"
 >
-  <path d={path} fill="currentColor" fill-rule="evenodd" />
+  <!-- 定義はアプリ内の固定データ（src/ui/icons/icons.ts）のみ -->
+  {@html iconMarkup(resolved, `icon-${uid}`)}
 </svg>
 
 <style>

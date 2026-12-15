@@ -26,7 +26,7 @@ const duration = $derived(prefersReducedMotion.current ? 0 : 250);
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(92px + env(safe-area-inset-bottom)); /* 右下の ＋ ボタンに重ならない高さ */
   display: grid;
   justify-items: center;
   padding: 0 16px;

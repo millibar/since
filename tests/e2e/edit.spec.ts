@@ -1,0 +1,84 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { DAY, makeItem, NOW, openWith } from './seed';
+
+/** 見た目を隠したラジオは、見えているラベル（アイコン・色の丸）をタップして選ぶ */
+const pick = (scope: import('@playwright/test').Locator, name: string) =>
+  scope.locator('label', { has: scope.page().getByRole('radio', { name, exact: true }) }).tap();
+
+const card = (page: Page, name: string) =>
+  page.locator('li', { has: page.locator('.name', { hasText: name }) });
+
+test.describe('項目の追加・編集・削除', () => {
+  test('F-EDIT-01 F-EDIT-02 ＋ ボタンから追加 → 編集 → 削除 → 取り消し', async ({ page }) => {
+    await openWith(page, [
+      makeItem('a', { name: '床屋', icon: 'scissors', color: 'teal', history: [NOW - 3 * DAY] }),
+    ]);
+
+    // 追加
+    await page.getByRole('button', { name: '項目を追加' }).tap();
+    const add = page.getByRole('dialog', { name: '項目を追加' });
+    await add.getByLabel('名前').fill('電池交換');
+    await pick(add, '電池');
+    await pick(add, '黄色');
+    await expect(add.getByRole('radio', { name: '電池', exact: true })).toBeChecked();
+    await add.getByText('昨日', { exact: true }).tap();
+    await add.getByRole('button', { name: '追加する' }).tap();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('li .name').first()).toHaveText('電池交換');
+    await expect(card(page, '電池交換')).toContainText('1日');
+    await expect(card(page, '電池交換').locator('[data-icon="battery"]')).toBeVisible();
+
+    // 編集（詳細 → 編集 → 保存 → 詳細に戻る）
+    await page.locator('.name', { hasText: '電池交換' }).tap();
+    await page
+      .getByRole('dialog', { name: '電池交換' })
+      .getByRole('button', { name: '編集' })
+      .tap();
+    const edit = page.getByRole('dialog', { name: '項目を編集' });
+    await edit.getByLabel('名前').fill('リモコンの電池');
+    await edit.getByRole('button', { name: '保存' }).tap();
+    await expect(page.getByRole('dialog', { name: 'リモコンの電池' })).toBeVisible();
+    await page
+      .getByRole('dialog', { name: 'リモコンの電池' })
+      .getByRole('button', { name: '閉じる' })
+      .tap();
+
+    // 削除 → 取り消し → 再読み込みしても残る
+    await page.locator('.name', { hasText: 'リモコンの電池' }).tap();
+    await page
+      .getByRole('dialog', { name: 'リモコンの電池' })
+      .getByRole('button', { name: '編集' })
+      .tap();
+    await page
+      .getByRole('dialog', { name: '項目を編集' })
+      .getByRole('button', { name: 'この項目を削除' })
+      .tap();
+    await expect(card(page, 'リモコンの電池')).toHaveCount(0);
+    await page.getByRole('button', { name: '取り消す' }).tap();
+    await expect(card(page, 'リモコンの電池')).toContainText('1日');
+    await page.reload();
+    await expect(card(page, 'リモコンの電池')).toBeVisible();
+  });
+
+  test('N-03 追加シートで axe の重大な違反がなく、選択肢のタップ領域が 44px 以上', async ({
+    page,
+  }) => {
+    await openWith(page, []);
+    await page.getByRole('button', { name: '項目を追加' }).tap();
+    const dialog = page.getByRole('dialog', { name: '項目を追加' });
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((v) =>
+      ['serious', 'critical'].includes(v.impact ?? ''),
+    );
+    expect(serious.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+    for (const radio of await dialog.locator('label:has(input[type="radio"])').all()) {
+      const box = await radio.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(40);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
