@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
+import { type RegisterSW, setupPwa } from './app/pwa';
 import { createAppState } from './app/state.svelte';
 import type { Repository } from './data/repository';
 import { PRESETS, type Preset } from './domain/presets';
@@ -9,6 +10,7 @@ import BottomSheet from './ui/components/BottomSheet.svelte';
 import EmptyState from './ui/components/EmptyState.svelte';
 import Header from './ui/components/Header.svelte';
 import IconBadge from './ui/components/IconBadge.svelte';
+import InstallHint from './ui/components/InstallHint.svelte';
 import ItemCard from './ui/components/ItemCard.svelte';
 import SortableList from './ui/components/SortableList.svelte';
 import Toast from './ui/components/Toast.svelte';
@@ -20,7 +22,16 @@ import SettingsSheet from './ui/screens/SettingsSheet.svelte';
 /** F-LIST-06: 経過表示を更新する間隔（最低 1 分ごと） */
 const TICK_MS = 15_000;
 
-let { repo, clock }: { repo: Repository; clock?: () => number } = $props();
+let {
+  repo,
+  clock,
+  registerSW,
+}: {
+  repo: Repository;
+  clock?: () => number;
+  /** P-02/P-05: Service Worker の登録（本番ビルドのみ渡す） */
+  registerSW?: RegisterSW;
+} = $props();
 
 // repo / clock は起動時に一度だけ渡される
 // svelte-ignore state_referenced_locally
@@ -86,6 +97,7 @@ const sheetOpen = $derived(detailItem !== undefined || edit !== null || settings
 
 onMount(() => {
   app.load();
+  if (registerSW) setupPwa(registerSW, (apply) => app.notifyUpdate(apply));
   const timer = setInterval(() => app.tick(), TICK_MS);
   const onVisible = () => {
     if (document.visibilityState === 'visible') app.tick();
@@ -121,6 +133,7 @@ onMount(() => {
         {/snippet}
       </SortableList>
     {/if}
+    <InstallHint />
   {/if}
 </main>
 

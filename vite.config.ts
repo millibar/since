@@ -17,18 +17,39 @@ export default defineConfig({
   plugins: [
     svelte(),
     VitePWA({
-      // P-05: 更新はトーストで知らせる（M9 で UI を実装）
+      // P-05: 新しいバージョンは「更新」トーストで知らせる（src/app/pwa.ts）
       registerType: 'prompt',
       injectRegister: null,
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
+        id: './',
         name: 'Since',
         short_name: 'Since',
+        description: '「前回から何日？」をひと目で確認できるアプリ',
         lang: 'ja',
+        dir: 'ltr',
         display: 'standalone',
-        start_url: '.',
+        orientation: 'portrait',
+        start_url: './',
+        scope: './',
         theme_color: '#f2f2f7',
         background_color: '#f2f2f7',
-        icons: [],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          {
+            src: 'icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      // P-02: アプリ本体（HTML・JS・CSS・アイコン）をすべて事前キャッシュし、オフラインで起動する
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

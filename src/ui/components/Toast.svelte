@@ -14,7 +14,9 @@ const duration = $derived(prefersReducedMotion.current ? 0 : 250);
       <div class="toast" transition:fly={{ y: 24, duration }}>
         <span class="message">{toast.message}</span>
         {#if toast.undo}
-          <button class="undo" type="button" onclick={onUndo}>取り消す</button>
+          <button class="undo" type="button" onclick={onUndo}>
+            {toast.actionLabel ?? '取り消す'}
+          </button>
         {/if}
       </div>
     {/key}
