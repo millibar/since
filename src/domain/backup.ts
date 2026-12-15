@@ -27,6 +27,13 @@ export function createBackup(items: readonly Item[], settings: Settings, now: nu
   };
 }
 
+/** F-DATA-02: バックアップのファイル名（端末のローカル日付） */
+export function backupFileName(now: number): string {
+  const d = new Date(now);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `since-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+}
+
 export function serializeBackup(backup: BackupFile): string {
   return JSON.stringify(backup, null, 2);
 }

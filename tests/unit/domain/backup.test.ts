@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createBackup, parseBackup, serializeBackup } from '../../../src/domain/backup';
+import {
+  backupFileName,
+  createBackup,
+  parseBackup,
+  serializeBackup,
+} from '../../../src/domain/backup';
 import type { Item, Settings } from '../../../src/domain/types';
 import { at, NOW, SEC } from './helpers';
 
@@ -247,5 +252,16 @@ describe('F-DATA-03 バックアップの検証', () => {
       );
       expect(result.ok && result.items[0]).not.toHaveProperty('extra');
     });
+  });
+});
+
+describe('F-DATA-02 バックアップのファイル名', () => {
+  it('書き出した日付（端末のローカル日付）が入る', () => {
+    expect(backupFileName(new Date(2026, 11, 15, 23, 59).getTime())).toBe(
+      'since-backup-2026-12-15.json',
+    );
+    expect(backupFileName(new Date(2027, 0, 3, 0, 0).getTime())).toBe(
+      'since-backup-2027-01-03.json',
+    );
   });
 });

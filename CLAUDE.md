@@ -50,7 +50,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - M1 雛形（PR #1 でマージ済み）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M6 マージ済み（PR #6）。M7（`feat/m7-drag-sort`）: 長押しドラッグ並び替えを実装済み、PR でユーザー確認待ち。以降 M8 から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
+1. M7 マージ済み（PR #7）。M8（`feat/m8-settings-backup`）: 設定シート・並び順・バックアップ書き出し/復元を実装済み、PR でユーザー確認待ち。次は M9（PWA・iOS 対応・デプロイ。`package.json` の version を 1.0.0 に）、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
 2. マージは PR を作って CI 通過を確認してから（ユーザー確認のうえ `gh pr merge --merge --delete-branch`）
 
 **メモ**
@@ -58,6 +58,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - TypeScript は 6 系に固定（svelte-check 4.8 の peer が TS 7.0 を受け付けないため）
 - `npm audit` の moderate 4 件は vite-plugin-pwa → workbox-build（ビルド時のみ）由来。修正版が出たら更新する
 - E2E は必ず `tests/e2e/fixtures.ts` の `test` を使う（N-05: 外部通信を検出して失敗させる）
+- E2E で書き込み直後に `page.reload()` するときは、`seed.ts` の `stored()` / `storedItem()` で保存済みになったのを `expect.poll` で待つ（画面は保存完了を待たずに更新されるため、CI で取りこぼす）
 - `check:req` は仕様にない ID の参照で失敗、未網羅は表示のみ。全マイルストーン完了後に `--strict` を CI で有効にする
 - テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
 - ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
@@ -65,6 +66,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - 状態: `src/app/state.svelte.ts` の `createAppState(repo, clock)`（Svelte 5 runes、items は `$state.raw` で丸ごと置き換え）。UI: `src/ui/components/`、パレットは `src/ui/palette.ts` が正（起動時に CSS 変数 `--color-<id>` として注入）。CSS の `light-dark()` は iOS 17.5 未満で使えないので使わない
 - アイコン: `src/ui/icons/icons.ts`（レイヤー = 塗り − 抜き（マスク）、線は stroke 指定、ヘルパー circle/rect/line）。`Icon.svelte` は `{@html iconMarkup(...)}`（マスク id は `$props.id()`）。描画範囲は `tests/e2e/icons.spec.ts` が実描画で確認、目視は `node scripts/icon-sheet.ts <png>`
 - 並び替え: `SortableList`（長押し判定・挿入位置・ずれ・自動スクロールは `src/domain/drag.ts` の純粋関数）。ドラッグ中は touchmove を取り消してスクロールを止め、直後の click は無視する。E2E のタッチ操作は `tests/e2e/touch.ts`（CDP の Input.dispatchTouchEvent）
+- 設定: `SettingsSheet`（並び順・書き出し・復元・アプリ情報）。書き出しは `src/ui/saveFile.ts`（共有シートでファイルを渡せれば共有、なければダウンロード）。バージョン表示は `__APP_VERSION__`（vite の define、型は `src/env.d.ts`）
 - 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。詳細 →「編集」→ 保存/閉じるで詳細に戻る、削除で一覧へ
 - 詳細: `BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
 - Biome は Svelte の `<script>` 内を字下げなしで整形する（置換で編集するときは注意）

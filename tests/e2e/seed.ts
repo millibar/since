@@ -48,3 +48,33 @@ export async function openWith(page: Page, items: Item[], settings?: Settings) {
   await page.reload();
   await page.getByRole('heading', { level: 1, name: 'Since' }).waitFor();
 }
+
+/**
+ * IndexedDB に保存されている内容を読む。
+ * 画面は保存の完了を待たずに更新されるので、再読み込みの前にこれで保存済みかを確かめる
+ */
+export async function stored(page: Page): Promise<{ items: Item[]; settings?: Settings }> {
+  return page.evaluate(
+    () =>
+      new Promise<{ items: Item[]; settings?: Settings }>((resolve, reject) => {
+        const req = indexedDB.open('since');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['items', 'meta'], 'readonly');
+          const items = tx.objectStore('items').getAll();
+          const settings = tx.objectStore('meta').get('settings');
+          tx.oncomplete = () => {
+            db.close();
+            resolve({ items: items.result, settings: settings.result });
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+}
+
+/** 保存済みの項目（id 指定） */
+export async function storedItem(page: Page, id: string): Promise<Item | undefined> {
+  return (await stored(page)).items.find((i) => i.id === id);
+}

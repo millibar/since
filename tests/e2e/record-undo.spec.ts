@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { DAY, makeItem, NOW, openWith } from './seed';
+import { DAY, makeItem, NOW, openWith, storedItem } from './seed';
 
 const card = (page: import('@playwright/test').Page, name: string) =>
   page.locator('li', { has: page.locator('.name', { hasText: name }) });
@@ -18,6 +18,7 @@ test.describe('記録と取り消し', () => {
 
     await page.getByRole('button', { name: '取り消す' }).tap();
     await expect(barber).toContainText('23日');
+    await expect.poll(async () => (await storedItem(page, 'a'))?.history.length).toBe(1);
 
     await page.reload();
     await expect(card(page, '床屋')).toContainText('23日');
@@ -27,6 +28,7 @@ test.describe('記録と取り消し', () => {
     await openWith(page, [makeItem('a', { name: '床屋', history: [NOW - 23 * DAY] })]);
     await page.getByRole('button', { name: '床屋を記録' }).tap();
     await expect(card(page, '床屋')).toContainText('たった今');
+    await expect.poll(async () => (await storedItem(page, 'a'))?.history.length).toBe(2);
     await page.reload();
     await expect(card(page, '床屋')).toContainText('たった今');
   });
