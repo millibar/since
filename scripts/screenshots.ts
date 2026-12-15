@@ -26,7 +26,10 @@ async function shot(name: string, opts: { dark?: boolean; demo?: boolean; record
   await page.getByRole('heading', { name: 'Since' }).waitFor();
   await page.waitForTimeout(300);
   if (opts.record) {
-    await page.getByRole('button', { name: /を記録$/ }).first().tap();
+    await page
+      .getByRole('button', { name: /を記録$/ })
+      .first()
+      .tap();
     await page.waitForTimeout(250);
   }
   await page.screenshot({ path: join(out, `${name}.png`) });
