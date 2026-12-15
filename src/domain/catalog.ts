@@ -59,6 +59,64 @@ export const COLOR_IDS = [
 export type IconId = (typeof ICON_IDS)[number];
 export type ColorId = (typeof COLOR_IDS)[number];
 
+/** アイコンの日本語名（スクリーンリーダー・選択画面用） */
+export const ICON_LABELS: Record<IconId, string> = {
+  scissors: 'はさみ',
+  tooth: '歯',
+  'potted-plant': '鉢植え',
+  'watering-can': 'じょうろ',
+  battery: '電池',
+  'no-smoking': '禁煙',
+  bed: 'ベッド',
+  toothbrush: '歯ブラシ',
+  'air-conditioner': 'エアコン',
+  stethoscope: '聴診器',
+  car: '車',
+  coffee: 'コーヒー',
+  pill: '薬',
+  glasses: 'メガネ',
+  phone: '電話',
+  house: '家',
+  key: '鍵',
+  lightbulb: '電球',
+  filter: 'フィルター',
+  'washing-machine': '洗濯機',
+  cat: '猫',
+  dog: '犬',
+  fish: '魚',
+  shoe: '靴',
+  book: '本',
+  dumbbell: 'ダンベル',
+  calendar: 'カレンダー',
+  star: '星',
+  heart: 'ハート',
+  leaf: '葉',
+  flame: '炎',
+  droplet: 'しずく',
+  clock: '時計',
+  shirt: 'シャツ',
+  trash: 'ゴミ箱',
+  bicycle: '自転車',
+  gift: 'ギフト',
+  'wine-glass': 'グラス',
+  syringe: '注射器',
+  scale: '体重計',
+};
+
+/** 色の日本語名 */
+export const COLOR_LABELS: Record<ColorId, string> = {
+  gray: 'グレー',
+  red: '赤',
+  orange: 'オレンジ',
+  yellow: '黄色',
+  green: '緑',
+  teal: '青緑',
+  blue: '青',
+  indigo: '藍色',
+  purple: '紫',
+  pink: 'ピンク',
+};
+
 export const DEFAULT_ICON: IconId = 'clock';
 export const DEFAULT_COLOR: ColorId = 'gray';
 
