@@ -1,6 +1,5 @@
 <script lang="ts">
 import { onMount } from 'svelte';
-import { flip } from 'svelte/animate';
 import { prefersReducedMotion } from 'svelte/motion';
 import { createAppState } from './app/state.svelte';
 import type { Repository } from './data/repository';
@@ -11,6 +10,7 @@ import EmptyState from './ui/components/EmptyState.svelte';
 import Header from './ui/components/Header.svelte';
 import IconBadge from './ui/components/IconBadge.svelte';
 import ItemCard from './ui/components/ItemCard.svelte';
+import SortableList from './ui/components/SortableList.svelte';
 import Toast from './ui/components/Toast.svelte';
 import DetailSheet from './ui/screens/DetailSheet.svelte';
 import EditSheet from './ui/screens/EditSheet.svelte';
@@ -23,8 +23,6 @@ let { repo, clock }: { repo: Repository; clock?: () => number } = $props();
 // repo / clock は起動時に一度だけ渡される
 // svelte-ignore state_referenced_locally
 const app = createAppState(repo, clock);
-
-const flipDuration = $derived(prefersReducedMotion.current ? 0 : 350);
 
 // 詳細シート（F-DETAIL-01）。閉じるアニメーション中も内容を残すため、最後に表示した項目を保持する
 let detailId = $state<string | null>(null);
@@ -91,18 +89,20 @@ onMount(() => {
     {#if app.items.length === 0}
       <EmptyState presets={PRESETS} onPick={(p) => openAdd(p)} />
     {:else}
-      <ul class="list">
-        {#each app.sorted as item (item.id)}
-          <li animate:flip={{ duration: flipDuration }}>
-            <ItemCard
-              {item}
-              now={app.now}
-              onOpen={(i) => (detailId = i.id)}
-              onRecord={(i) => app.record(i.id)}
-            />
-          </li>
-        {/each}
-      </ul>
+      <SortableList
+        items={app.sorted}
+        reducedMotion={prefersReducedMotion.current}
+        onMove={(id, from, to) => app.move(id, to - from)}
+      >
+        {#snippet row(item)}
+          <ItemCard
+            {item}
+            now={app.now}
+            onOpen={(i) => (detailId = i.id)}
+            onRecord={(i) => app.record(i.id)}
+          />
+        {/snippet}
+      </SortableList>
     {/if}
   {/if}
 </main>
@@ -214,14 +214,6 @@ main {
   padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px)
     calc(env(safe-area-inset-bottom) + 96px) calc(env(safe-area-inset-left) + 16px);
   box-sizing: border-box;
-}
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .sheet-header {
   display: flex;
