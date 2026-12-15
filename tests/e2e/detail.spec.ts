@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { DAY, makeItem, NOW, openWith } from './seed';
+import { DAY, makeItem, NOW, openWith, storedItem } from './seed';
 
 const barber = () =>
   makeItem('a', {
@@ -58,6 +58,7 @@ test.describe('詳細画面', () => {
     await expect(history.getByRole('listitem')).toHaveCount(2);
     await page.getByRole('button', { name: '取り消す' }).tap();
     await expect(history.getByRole('listitem')).toHaveCount(3);
+    await expect.poll(async () => (await storedItem(page, 'a'))?.history.length).toBe(3);
     await page.reload();
     const reopened = await openDetail(page, '床屋');
     await expect(reopened.getByRole('list', { name: '履歴' }).getByRole('listitem')).toHaveCount(3);

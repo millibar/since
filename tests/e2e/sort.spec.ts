@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { DAY, makeItem, NOW, openWith } from './seed';
+import { DAY, makeItem, NOW, openWith, storedItem } from './seed';
 import { touch } from './touch';
 
 /** 名前が完全に一致するカード（「項目1」と「項目10」を区別する） */
@@ -40,6 +40,7 @@ test.describe('長押しドラッグで並び替え', () => {
 
     await t.up();
     await expect.poll(() => names(page)).toEqual(['項目2', '項目3', '項目1', '項目4']);
+    await expect.poll(async () => (await storedItem(page, 'i0'))?.order).toBe(2);
     await page.reload();
     await expect.poll(() => names(page)).toEqual(['項目2', '項目3', '項目1', '項目4']);
   });

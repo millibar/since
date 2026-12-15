@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { DAY, makeItem, NOW, openWith } from './seed';
+import { DAY, makeItem, NOW, openWith, stored } from './seed';
 
 /** 見た目を隠したラジオは、見えているラベル（アイコン・色の丸）をタップして選ぶ */
 const pick = (scope: import('@playwright/test').Locator, name: string) =>
@@ -58,6 +58,9 @@ test.describe('項目の追加・編集・削除', () => {
     await expect(card(page, 'リモコンの電池')).toHaveCount(0);
     await page.getByRole('button', { name: '取り消す' }).tap();
     await expect(card(page, 'リモコンの電池')).toContainText('1日');
+    await expect
+      .poll(async () => (await stored(page)).items.map((i) => i.name))
+      .toContain('リモコンの電池');
     await page.reload();
     await expect(card(page, 'リモコンの電池')).toBeVisible();
   });

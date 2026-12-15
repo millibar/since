@@ -58,6 +58,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - TypeScript は 6 系に固定（svelte-check 4.8 の peer が TS 7.0 を受け付けないため）
 - `npm audit` の moderate 4 件は vite-plugin-pwa → workbox-build（ビルド時のみ）由来。修正版が出たら更新する
 - E2E は必ず `tests/e2e/fixtures.ts` の `test` を使う（N-05: 外部通信を検出して失敗させる）
+- E2E で書き込み直後に `page.reload()` するときは、`seed.ts` の `stored()` / `storedItem()` で保存済みになったのを `expect.poll` で待つ（画面は保存完了を待たずに更新されるため、CI で取りこぼす）
 - `check:req` は仕様にない ID の参照で失敗、未網羅は表示のみ。全マイルストーン完了後に `--strict` を CI で有効にする
 - テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
 - ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）

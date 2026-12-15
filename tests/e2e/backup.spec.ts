@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { DAY, makeItem, NOW, openWith } from './seed';
+import { DAY, makeItem, NOW, openWith, stored } from './seed';
 
 const names = (page: Page) => page.locator('li .name').allTextContents();
 
@@ -40,6 +40,7 @@ test.describe('設定・バックアップ', () => {
     await dialog.getByText('経過が長い順').tap();
     await dialog.getByRole('button', { name: '閉じる' }).tap();
     await expect.poll(() => names(page)).toEqual(['歯医者', '床屋', 'エアコン掃除']);
+    await expect.poll(async () => (await stored(page)).settings?.sort).toBe('elapsed-desc');
     await page.reload();
     await expect.poll(() => names(page)).toEqual(['歯医者', '床屋', 'エアコン掃除']);
   });
