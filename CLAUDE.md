@@ -4,10 +4,10 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v0.3（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
-- `docs/test-plan.md` — テスト計画（未作成。要件 ID ⇔ テストケースの対応表を含める）
+- `docs/test-plan.md` — テスト計画 v0.2（要件 ID ⇔ テストケースの対応表。承認済み）
 
 ## 技術スタック
 
@@ -35,15 +35,14 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 ## 次のセッションへの引き継ぎ（2026-12-15 時点）
 
 **完了**
-- 技術スタック決定（`docs/tech-stack.md`）、仕様書 v0.2
+- 技術スタック決定（`docs/tech-stack.md`）、仕様書 v0.3、テスト計画 v0.2（承認済み）
 - devcontainer 更新（Node 22 確認済み。Playwright は M1 で `package.json` 作成後に `npx playwright install --with-deps chromium` で導入）
 - 実装計画 `docs/plan.md` v0.2 承認（ドラッグは自前 Pointer Events、アイコン 24×24 塗り・40 種、10 色パレット＋コントラストテスト）
 - `git init -b main` と初回コミット
 
 **未着手 / 次にやること**
-1. `docs/test-plan.md`（テスト計画。要件 ID ⇔ テストケース対応表）を作成してユーザーに確認
-2. M1（`chore/m1-scaffold`）から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
-3. M1 の終わりに GitHub リポジトリ名・公開範囲をユーザーに確認して `gh repo create`（Pages 無料利用には public が必要）
+1. M1（`chore/m1-scaffold`）から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
+2. M1 の終わりに GitHub リポジトリ名・公開範囲をユーザーに確認して `gh repo create`（Pages 無料利用には public が必要）
 
 **メモ**
 - 以前の会話で素の HTML/JS 版を書きかけたが破棄済み（ファイルは残っていない）
