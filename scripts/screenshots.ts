@@ -19,6 +19,7 @@ async function shot(
     record?: boolean;
     detail?: boolean;
     add?: boolean;
+    drag?: boolean;
     scroll?: number;
   },
 ) {
@@ -35,6 +36,23 @@ async function shot(
   await page.goto(opts.demo ? `${base}/?demo` : base);
   await page.getByRole('heading', { name: 'Since' }).waitFor();
   await page.waitForTimeout(300);
+  if (opts.drag) {
+    // 1 枚目を長押しして、2 枚目と 3 枚目の間まで動かしたところ
+    const cdp = await context.newCDPSession(page);
+    const box = await page.locator('li').first().boundingBox();
+    if (!box) throw new Error('カードがありません');
+    const x = box.x + 100;
+    const touchAt = (type: 'touchStart' | 'touchMove', y: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y, id: 1 }] });
+    const y0 = box.y + box.height / 2;
+    await touchAt('touchStart', y0);
+    await page.waitForTimeout(550);
+    for (let i = 1; i <= 10; i++) {
+      await touchAt('touchMove', y0 + 18 * i);
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(400);
+  }
   if (opts.record) {
     await page
       .getByRole('button', { name: /を記録$/ })
@@ -63,6 +81,8 @@ await shot('empty', {});
 await shot('detail-light', { demo: true, detail: true });
 await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
 await shot('detail-dark', { demo: true, detail: true, dark: true });
+await shot('drag-light', { demo: true, drag: true });
+await shot('drag-dark', { demo: true, drag: true, dark: true });
 await shot('add-light', { demo: true, add: true });
 await shot('add-light-scrolled', { demo: true, add: true, scroll: 400 });
 await shot('add-dark', { demo: true, add: true, dark: true, scroll: 400 });
