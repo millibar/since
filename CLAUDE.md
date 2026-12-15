@@ -50,9 +50,9 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - M1 雛形（PR #1 でマージ済み）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M8 マージ済み（PR #8）。M9（`feat/m9-pwa-release`）: PWA（manifest・アイコン・Service Worker・更新トースト）、インストール案内、GitHub Pages デプロイを実装済み、PR でユーザー確認待ち
-2. マージ前に GitHub Pages を有効にする（Settings → Pages → Source: GitHub Actions。または `gh api -X POST repos/millibar/since/pages -f build_type=workflow`）。マージ後は CI 通過 → `Deploy` ワークフローが https://millibar.github.io/since/ に公開
-3. 公開後に手動確認（docs/test-plan.md の手動チェックリスト）: iPhone 実機でのインストール・セーフエリア・VoiceOver、Android 実機、Lighthouse
+1. M1〜M9 すべてマージ済み（PR #1〜#9）。v1.0.0 を https://millibar.github.io/since/ に公開済み（2026-12-15）
+2. 公開版の手動確認（docs/test-plan.md の手動チェックリスト）: iPhone 実機でのインストール・セーフエリア・VoiceOver・長押しドラッグ、Android 実機、Lighthouse
+3. 以降の変更も作業ブランチ → テスト → PR → ユーザー確認 → マージ（main の CI 成功後に自動で公開される）。リリース時は `package.json` の version を上げる
 
 **メモ**
 - GitHub リポジトリ: https://github.com/millibar/since （public）。CI は PR と main への push で動く
