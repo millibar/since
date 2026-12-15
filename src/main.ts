@@ -18,7 +18,11 @@ async function start(el: HTMLElement) {
     const { seedDemo } = await import('./dev/demo');
     await seedDemo(repo);
   }
-  mount(App, { target: el, props: { repo } });
+  // P-02/P-05: 本番ビルドだけ Service Worker を登録する（開発中はキャッシュさせない）
+  const registerSW = import.meta.env.PROD
+    ? (await import('virtual:pwa-register')).registerSW
+    : undefined;
+  mount(App, { target: el, props: { repo, registerSW } });
 }
 
 start(target).catch((e) => {

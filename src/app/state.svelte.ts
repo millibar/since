@@ -24,6 +24,8 @@ export interface Toast {
   message: string;
   /** 取り消し操作（ないトーストもある） */
   undo?: () => Promise<void>;
+  /** ボタンの文言（既定は「取り消す」） */
+  actionLabel?: string;
 }
 
 /**
@@ -184,6 +186,17 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
     },
 
     dismissToast,
+
+    /** P-05: 新しいバージョンがあることを知らせる（自動では消さない） */
+    notifyUpdate(apply: () => Promise<void>) {
+      clearTimeout(toastTimer);
+      toast = {
+        id: ++toastSeq,
+        message: '新しいバージョンがあります',
+        undo: apply,
+        actionLabel: '更新',
+      };
+    },
 
     /** 取り消しなしのお知らせ */
     notify(message: string) {

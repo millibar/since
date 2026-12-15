@@ -21,6 +21,7 @@ async function shot(
     add?: boolean;
     drag?: boolean;
     settings?: boolean;
+    ios?: boolean;
     scroll?: number;
   },
 ) {
@@ -32,6 +33,10 @@ async function shot(
     locale: 'ja-JP',
     timezoneId: 'Asia/Tokyo',
     colorScheme: opts.dark ? 'dark' : 'light',
+    ...(opts.ios && {
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    }),
   });
   const page = await context.newPage();
   await page.goto(opts.demo ? `${base}/?demo` : base);
@@ -74,6 +79,9 @@ async function shot(
     if (opts.scroll) {
       await dialog.locator('.content').evaluate((el, y) => el.scrollTo(0, y), opts.scroll);
     }
+  } else if (opts.scroll) {
+    await page.evaluate((y) => window.scrollTo(0, y), opts.scroll);
+    await page.waitForTimeout(100);
   }
   await page.screenshot({ path: join(out, `${name}.png`) });
   await context.close();
@@ -88,6 +96,7 @@ await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
 await shot('detail-dark', { demo: true, detail: true, dark: true });
 await shot('drag-light', { demo: true, drag: true });
 await shot('drag-dark', { demo: true, drag: true, dark: true });
+await shot('install-ios', { demo: true, ios: true, scroll: 2000 });
 await shot('settings-light', { demo: true, settings: true });
 await shot('settings-dark', { demo: true, settings: true, dark: true });
 await shot('add-light', { demo: true, add: true });

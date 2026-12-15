@@ -50,8 +50,9 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - M1 雛形（PR #1 でマージ済み）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M7 マージ済み（PR #7）。M8（`feat/m8-settings-backup`）: 設定シート・並び順・バックアップ書き出し/復元を実装済み、PR でユーザー確認待ち。次は M9（PWA・iOS 対応・デプロイ。`package.json` の version を 1.0.0 に）、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
-2. マージは PR を作って CI 通過を確認してから（ユーザー確認のうえ `gh pr merge --merge --delete-branch`）
+1. M8 マージ済み（PR #8）。M9（`feat/m9-pwa-release`）: PWA（manifest・アイコン・Service Worker・更新トースト）、インストール案内、GitHub Pages デプロイを実装済み、PR でユーザー確認待ち
+2. マージ前に GitHub Pages を有効にする（Settings → Pages → Source: GitHub Actions。または `gh api -X POST repos/millibar/since/pages -f build_type=workflow`）。マージ後は CI 通過 → `Deploy` ワークフローが https://millibar.github.io/since/ に公開
+3. 公開後に手動確認（docs/test-plan.md の手動チェックリスト）: iPhone 実機でのインストール・セーフエリア・VoiceOver、Android 実機、Lighthouse
 
 **メモ**
 - GitHub リポジトリ: https://github.com/millibar/since （public）。CI は PR と main への push で動く
@@ -59,7 +60,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - `npm audit` の moderate 4 件は vite-plugin-pwa → workbox-build（ビルド時のみ）由来。修正版が出たら更新する
 - E2E は必ず `tests/e2e/fixtures.ts` の `test` を使う（N-05: 外部通信を検出して失敗させる）
 - E2E で書き込み直後に `page.reload()` するときは、`seed.ts` の `stored()` / `storedItem()` で保存済みになったのを `expect.poll` で待つ（画面は保存完了を待たずに更新されるため、CI で取りこぼす）
-- `check:req` は仕様にない ID の参照で失敗、未網羅は表示のみ。全マイルストーン完了後に `--strict` を CI で有効にする
+- `check:req` は `--strict`（M9 から）: 仕様にない ID の参照・未網羅の ID があると失敗する
 - テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
 - ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
 - 永続化: `src/data/` — `Repository` インターフェース、`openIdbRepository`（DB 名 `since`、v1、stores: `items`(keyPath id) / `meta`(settings)）、`createMemoryRepository`（テスト用）、`withPersistenceRequest`（F-DATA-04）、`createAppRepository()`（本番用の組み立て）。契約テスト `tests/unit/data/repositoryContract.ts` を両実装に適用
@@ -73,4 +74,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - 開発用: `npm run dev` で `/?demo` を開くとサンプルデータが入る。`node scripts/screenshots.ts <出力先>`（開発サーバー起動中）で確認用スクリーンショット
 - `Item.icon` / `Item.color` は `string` 型（復元データの未知 ID を保持するため）。表示時に `resolveIcon` / `resolveColor` を通す
 - 以前の会話で素の HTML/JS 版を書きかけたが破棄済み（ファイルは残っていない）
-- iPhone 実機でインストールするには HTTPS が必要。GitHub Pages で公開する（Actions でテスト通過後にデプロイ）
+- iPhone 実機でインストールするには HTTPS が必要。GitHub Pages で公開する（`.github/workflows/deploy.yml`: main の CI 成功後に `BASE_PATH=/since/` でビルドして公開）
+- PWA: Service Worker は本番ビルドだけ登録（`src/main.ts` → `App` の `registerSW`、`src/app/pwa.ts`）。新バージョンは「更新」トースト（自動では消えない）。インストール案内は `InstallHint`（判定は `src/domain/install.ts`、閉じたら localStorage に記録）
+- アプリアイコン: `node scripts/make-icons.ts` で `public/` に生成（自作 SVG → PNG）。形を変えたら再生成してコミット
+- バージョン: `package.json` の version（設定シートに表示）。リリースごとに上げる

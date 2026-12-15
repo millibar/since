@@ -3,7 +3,7 @@
  *
  * - テストコードが仕様書にない ID を参照していたら失敗する（常に）
  * - どのテストにも手動確認にも出てこない ID は一覧を表示する
- *   `--strict` のときは失敗する（全マイルストーン完了後に CI で有効にする）
+ *   `--strict` のときは失敗する（M9 から npm run check で有効）
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

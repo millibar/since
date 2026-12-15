@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
+import type { ComponentProps } from 'svelte';
 import { vi } from 'vitest';
 import App from '../../src/App.svelte';
 import { createMemoryRepository } from '../../src/data/memoryRepository';
@@ -26,13 +27,17 @@ export function makeItem(id: string, overrides: Partial<Item> = {}): Item {
 }
 
 /** 時刻を NOW に固定し（タイマーも偽物にする）、メモリのリポジトリで App を描画する */
-export async function renderApp(items: Item[] = [], settings?: Settings) {
+export async function renderApp(
+  items: Item[] = [],
+  settings?: Settings,
+  extra: Partial<ComponentProps<typeof App>> = {},
+) {
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
   vi.setSystemTime(NOW);
   const repo = createMemoryRepository({ items, settings });
-  const result = render(App, { props: { repo } });
+  const result = render(App, { props: { repo, ...extra } });
   await screen.findByRole('heading', { level: 1, name: 'Since' });
   // 読み込み完了を待つ
   await vi.advanceTimersByTimeAsync(0);
