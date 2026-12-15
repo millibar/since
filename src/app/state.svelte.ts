@@ -1,7 +1,10 @@
 import type { Repository } from '../data/repository';
+import { addRecord, removeRecord, replaceRecord } from '../domain/history';
 import type { Preset } from '../domain/presets';
+import { validateRecordTime } from '../domain/recordTime';
+import { moveBy } from '../domain/reorder';
 import { sortItems } from '../domain/sort';
-import { DEFAULT_SETTINGS, type Item, type Settings } from '../domain/types';
+import { DEFAULT_SETTINGS, type Item, type Result, type Settings } from '../domain/types';
 import { haptic } from '../ui/haptics';
 
 /** F-REC-03: 取り消しトーストの表示時間 */
@@ -46,6 +49,45 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
     items = items.map((i) => (i.id === item.id ? item : i));
   }
 
+  /**
+   * 項目を更新して保存する。保存に失敗したら元に戻してエラーを知らせる。
+   * message があれば、取り消し付きトーストを出す。
+   */
+  async function saveItem(before: Item, after: Item, message?: string): Promise<boolean> {
+    replaceItem(after);
+    try {
+      await repo.putItem(after);
+    } catch {
+      replaceItem(before);
+      showToast('保存できませんでした');
+      return false;
+    }
+    if (message) {
+      showToast(message, async () => {
+        replaceItem(before);
+        await repo.putItem(before);
+      });
+    }
+    return true;
+  }
+
+  const find = (id: string) => items.find((i) => i.id === id);
+
+  /** F-REC-04/05: 指定の日時で記録する（未来は拒否） */
+  async function recordAt(id: string, t: number): Promise<Result<number>> {
+    now = clock();
+    const checked = validateRecordTime(t, now);
+    const before = find(id);
+    if (!checked.ok || !before)
+      return checked.ok ? { ok: false, error: '項目がありません' } : checked;
+    const after: Item = { ...before, history: addRecord(before.history, t) };
+    if (!(await saveItem(before, after, `${before.name}を記録しました`))) {
+      return { ok: false, error: '保存できませんでした' };
+    }
+    haptic();
+    return checked;
+  }
+
   return {
     get items() {
       return items;
@@ -81,25 +123,49 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
     },
 
     /** F-REC-01〜03: 今を記録し、取り消しトーストを出す */
-    async record(id: string) {
-      const before = items.find((i) => i.id === id);
+    async record(id: string): Promise<Result<number>> {
+      return recordAt(id, clock());
+    },
+
+    recordAt,
+
+    /** F-DETAIL-03: index 番目の記録の日時を修正する（未来は拒否） */
+    async editRecord(id: string, index: number, t: number): Promise<Result<number>> {
+      now = clock();
+      const checked = validateRecordTime(t, now);
+      const before = find(id);
+      if (!checked.ok || !before)
+        return checked.ok ? { ok: false, error: '項目がありません' } : checked;
+      const after: Item = { ...before, history: replaceRecord(before.history, index, t) };
+      if (!(await saveItem(before, after))) return { ok: false, error: '保存できませんでした' };
+      return checked;
+    },
+
+    /** F-DETAIL-03: index 番目の記録を削除する（取り消し可） */
+    async deleteRecord(id: string, index: number) {
+      const before = find(id);
       if (!before) return;
-      const t = clock();
-      now = t;
-      const after: Item = { ...before, history: [t, ...before.history] };
-      replaceItem(after);
+      const after: Item = { ...before, history: removeRecord(before.history, index) };
+      await saveItem(before, after, '記録を削除しました');
+    },
+
+    /**
+     * F-SORT-06: 表示中の並びで delta だけ動かす。
+     * F-SORT-04: 手動以外の並び順なら、表示中の順序を基準に手動へ切り替える
+     */
+    async move(id: string, delta: number) {
+      const next = moveBy(sorted, id, delta);
+      const switchToManual = settings.sort !== 'manual';
+      items = next;
+      if (switchToManual) settings = { sort: 'manual' };
       try {
-        await repo.putItem(after);
+        await repo.putItems(next);
+        if (switchToManual) await repo.saveSettings(settings);
       } catch {
-        replaceItem(before);
         showToast('保存できませんでした');
         return;
       }
-      haptic();
-      showToast(`${before.name}を記録しました`, async () => {
-        replaceItem(before);
-        await repo.putItem(before);
-      });
+      if (switchToManual) showToast('並び順を「手動」に切り替えました');
     },
 
     async undo() {

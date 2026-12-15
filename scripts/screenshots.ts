@@ -11,7 +11,10 @@ const base = process.env.BASE_URL ?? 'http://localhost:5173';
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
-async function shot(name: string, opts: { dark?: boolean; demo?: boolean; record?: boolean }) {
+async function shot(
+  name: string,
+  opts: { dark?: boolean; demo?: boolean; record?: boolean; detail?: boolean; scroll?: number },
+) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -32,6 +35,15 @@ async function shot(name: string, opts: { dark?: boolean; demo?: boolean; record
       .tap();
     await page.waitForTimeout(250);
   }
+  if (opts.detail) {
+    await page.locator('.name').first().tap();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    if (opts.scroll) {
+      await dialog.locator('.content').evaluate((el, y) => el.scrollTo(0, y), opts.scroll);
+    }
+  }
   await page.screenshot({ path: join(out, `${name}.png`) });
   await context.close();
 }
@@ -40,5 +52,8 @@ await shot('list-light', { demo: true });
 await shot('list-dark', { demo: true, dark: true });
 await shot('record-toast', { demo: true, record: true });
 await shot('empty', {});
+await shot('detail-light', { demo: true, detail: true });
+await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
+await shot('detail-dark', { demo: true, detail: true, dark: true });
 await browser.close();
 console.log(`保存しました: ${out}`);

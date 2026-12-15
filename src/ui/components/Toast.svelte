@@ -31,7 +31,7 @@ const duration = $derived(prefersReducedMotion.current ? 0 : 250);
   justify-items: center;
   padding: 0 16px;
   pointer-events: none;
-  z-index: 10;
+  z-index: 30; /* 詳細シート（20）より手前に出して、シートを開いたままでも取り消せるようにする */
 }
 .region > :global(*) {
   grid-area: 1 / 1;
