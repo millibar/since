@@ -1,11 +1,13 @@
 import type { Repository } from '../data/repository';
 import { addRecord, removeRecord, replaceRecord } from '../domain/history';
-import type { Preset } from '../domain/presets';
 import { validateRecordTime } from '../domain/recordTime';
 import { moveBy } from '../domain/reorder';
 import { sortItems } from '../domain/sort';
 import { DEFAULT_SETTINGS, type Item, type Result, type Settings } from '../domain/types';
 import { haptic } from '../ui/haptics';
+
+/** 追加時に入力する内容 */
+export type ItemDraft = Pick<Item, 'name' | 'icon' | 'color' | 'memo' | 'history'>;
 
 /** F-REC-03: 取り消しトーストの表示時間 */
 export const TOAST_MS = 5000;
@@ -176,24 +178,49 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
 
     dismissToast,
 
-    /**
-     * F-LIST-05: プリセットから追加する。
-     * M4 では未記録の項目として直接追加する暫定動作。M6 で追加シートを開く動作に置き換える。
-     */
-    async addFromPreset(preset: Preset) {
+    /** F-EDIT-01/02: 項目を追加する（手動並び順の先頭） */
+    async addItem(draft: ItemDraft) {
+      now = clock();
       const minOrder = Math.min(0, ...items.map((i) => i.order));
       const item: Item = {
+        ...draft,
+        history: [...draft.history],
         id: crypto.randomUUID(),
-        name: preset.name,
-        icon: preset.icon,
-        color: preset.color,
-        memo: '',
-        history: [],
-        order: minOrder - 1,
+        order: items.length === 0 ? 0 : minOrder - 1,
         createdAt: clock(),
       };
       items = [...items, item];
-      await repo.putItem(item);
+      try {
+        await repo.putItem(item);
+      } catch {
+        items = items.filter((i) => i.id !== item.id);
+        showToast('保存できませんでした');
+      }
+    },
+
+    /** F-EDIT-02: 名前・アイコン・色・メモを更新する */
+    async updateItem(id: string, patch: Pick<Item, 'name' | 'icon' | 'color' | 'memo'>) {
+      const before = find(id);
+      if (!before) return;
+      await saveItem(before, { ...before, ...patch });
+    },
+
+    /** F-EDIT-06: 項目を削除する（取り消し可） */
+    async deleteItem(id: string) {
+      const before = find(id);
+      if (!before) return;
+      items = items.filter((i) => i.id !== id);
+      try {
+        await repo.deleteItem(id);
+      } catch {
+        items = [...items, before];
+        showToast('削除できませんでした');
+        return;
+      }
+      showToast(`「${before.name}」を削除しました`, async () => {
+        items = [...items, before];
+        await repo.putItem(before);
+      });
     },
   };
 }

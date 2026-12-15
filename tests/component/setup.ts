@@ -35,6 +35,10 @@ if (!Element.prototype.animate) {
   };
 }
 
+if (!Element.prototype.getAnimations) {
+  Element.prototype.getAnimations = () => [];
+}
+
 // Testing Library の waitFor / findBy を Vitest のフェイクタイマーと連携させる
 (globalThis as { jest?: unknown }).jest = {
   advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms),
