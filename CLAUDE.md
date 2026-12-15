@@ -13,6 +13,14 @@
 
 Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vitest + Testing Library + fake-indexeddb / Playwright / Biome / GitHub Pages。詳細は `docs/tech-stack.md`。
 
+## コマンド
+
+- `npm run dev` — 開発サーバー（5173）
+- `npm run check` — Biome・型チェック・Vitest（`src/domain` のカバレッジ 95% 閾値）・要件 ID 網羅チェック
+- `npm run test:e2e` — Playwright（本番ビルドを 4173 で配信して実行。iPhone 相当ビューポート・Asia/Tokyo）
+- `npm run check:size` — ビルド後の JS gzip サイズ（100KB 上限）
+- `npm run format` — Biome で整形（Markdown は対象外）
+
 ## 開発の進め方（必ず守る）
 
 1. **相談しながら進める。** フェーズの区切り（仕様 → 実装計画 → テスト計画 → 実装の各マイルストーン）でユーザーに確認してから次へ進む。方針の分かれ目は勝手に決めず提案して選んでもらう
@@ -38,12 +46,19 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - 技術スタック決定（`docs/tech-stack.md`）、仕様書 v0.3、テスト計画 v0.2（承認済み）
 - devcontainer 更新（Node 22 確認済み。Playwright は M1 で `package.json` 作成後に `npx playwright install --with-deps chromium` で導入）
 - 実装計画 `docs/plan.md` v0.2 承認（ドラッグは自前 Pointer Events、アイコン 24×24 塗り・40 種、10 色パレット＋コントラストテスト）
-- `git init -b main` と初回コミット
+- `git init -b main` と初回コミット、テスト計画 v0.2・仕様書 v0.3 のコミット
+- M1 雛形（ブランチ `chore/m1-scaffold`）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M1（`chore/m1-scaffold`）から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
-2. M1 の終わりに GitHub リポジトリ名・公開範囲をユーザーに確認して `gh repo create`（Pages 無料利用には public が必要）
+1. M1 の確認・マージ（ユーザー確認待ち）
+2. M2（`feat/m2-domain`）から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
+3. M1 の終わりに GitHub リポジトリ名・公開範囲をユーザーに確認して `gh repo create`（Pages 無料利用には public が必要）
 
 **メモ**
+- TypeScript は 6 系に固定（svelte-check 4.8 の peer が TS 7.0 を受け付けないため）
+- `npm audit` の moderate 4 件は vite-plugin-pwa → workbox-build（ビルド時のみ）由来。修正版が出たら更新する
+- E2E は必ず `tests/e2e/fixtures.ts` の `test` を使う（N-05: 外部通信を検出して失敗させる）
+- `check:req` は仕様にない ID の参照で失敗、未網羅は表示のみ。全マイルストーン完了後に `--strict` を CI で有効にする
+- テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
 - 以前の会話で素の HTML/JS 版を書きかけたが破棄済み（ファイルは残っていない）
 - iPhone 実機でインストールするには HTTPS が必要。GitHub Pages で公開する（Actions でテスト通過後にデプロイ）

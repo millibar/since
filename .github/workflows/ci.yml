@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Biome・型チェック・Vitest（カバレッジ閾値）・要件 ID 網羅チェック
+      - run: npm run check
+
+      - run: npx playwright install --with-deps chromium
+      # E2E（webServer が本番ビルドを作って配信する）
+      - run: npm run test:e2e
+      # N-04: JS バンドルサイズ（E2E で作ったビルドを使う）
+      - run: npm run check:size
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

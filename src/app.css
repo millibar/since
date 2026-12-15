@@ -1,0 +1,11 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: light-dark(#f2f2f7, #000000);
+  color: light-dark(#1c1c1e, #f2f2f7);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
