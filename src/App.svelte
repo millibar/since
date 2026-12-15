@@ -12,8 +12,10 @@ import IconBadge from './ui/components/IconBadge.svelte';
 import ItemCard from './ui/components/ItemCard.svelte';
 import SortableList from './ui/components/SortableList.svelte';
 import Toast from './ui/components/Toast.svelte';
+import { saveTextFile } from './ui/saveFile';
 import DetailSheet from './ui/screens/DetailSheet.svelte';
 import EditSheet from './ui/screens/EditSheet.svelte';
+import SettingsSheet from './ui/screens/SettingsSheet.svelte';
 
 /** F-LIST-06: 経過表示を更新する間隔（最低 1 分ごと） */
 const TICK_MS = 15_000;
@@ -65,7 +67,22 @@ function closeEdit() {
   }
 }
 
-const sheetOpen = $derived(detailItem !== undefined || edit !== null);
+// 設定シート（F-DATA-05）
+let settingsOpen = $state(false);
+let settingsKey = $state(0);
+
+function openSettings() {
+  settingsKey++;
+  settingsOpen = true;
+}
+
+async function exportBackup() {
+  const { text, fileName } = app.backup();
+  const result = await saveTextFile(text, fileName);
+  if (result === 'downloaded') app.notify('バックアップを書き出しました');
+}
+
+const sheetOpen = $derived(detailItem !== undefined || edit !== null || settingsOpen);
 
 onMount(() => {
   app.load();
@@ -84,7 +101,7 @@ onMount(() => {
 </script>
 
 <main inert={sheetOpen}>
-  <Header now={app.now} />
+  <Header now={app.now} onSettings={openSettings} />
   {#if app.loaded}
     {#if app.items.length === 0}
       <EmptyState presets={PRESETS} onPick={(p) => openAdd(p)} />
@@ -146,6 +163,39 @@ onMount(() => {
       onMove={(delta) => app.move(id, delta)}
     />
   {/if}
+</BottomSheet>
+
+<BottomSheet open={settingsOpen} onClose={() => (settingsOpen = false)} labelledby="settings-title">
+  {#snippet header()}
+    <div class="sheet-header">
+      <h2 id="settings-title">設定</h2>
+      <button
+        class="close"
+        type="button"
+        aria-label="閉じる"
+        onclick={() => (settingsOpen = false)}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
+  {/snippet}
+  <!-- 開くたびに作り直す（閉じるアニメーション中も内容は残す） -->
+  {#key settingsKey}
+    <SettingsSheet
+      sort={app.settings.sort}
+      itemCount={app.items.length}
+      getNow={clock}
+      onSort={(sort) => app.setSort(sort)}
+      onExport={exportBackup}
+      onRestore={async (items, settings) => {
+        const ok = await app.restore(items, settings);
+        if (ok) settingsOpen = false;
+        return ok;
+      }}
+    />
+  {/key}
 </BottomSheet>
 
 <BottomSheet open={edit !== null} onClose={closeEdit} labelledby="edit-title">

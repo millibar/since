@@ -1,9 +1,16 @@
 import type { Repository } from '../data/repository';
+import { backupFileName, createBackup, serializeBackup } from '../domain/backup';
 import { addRecord, removeRecord, replaceRecord } from '../domain/history';
 import { validateRecordTime } from '../domain/recordTime';
 import { moveBy } from '../domain/reorder';
 import { sortItems } from '../domain/sort';
-import { DEFAULT_SETTINGS, type Item, type Result, type Settings } from '../domain/types';
+import {
+  DEFAULT_SETTINGS,
+  type Item,
+  type Result,
+  type Settings,
+  type SortKey,
+} from '../domain/types';
 import { haptic } from '../ui/haptics';
 
 /** 追加時に入力する内容 */
@@ -177,6 +184,46 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
     },
 
     dismissToast,
+
+    /** 取り消しなしのお知らせ */
+    notify(message: string) {
+      showToast(message);
+    },
+
+    /** F-LIST-02: 並び順を変えて保存する */
+    async setSort(sort: SortKey) {
+      const before = settings;
+      settings = { ...settings, sort };
+      try {
+        await repo.saveSettings(settings);
+      } catch {
+        settings = before;
+        showToast('保存できませんでした');
+      }
+    },
+
+    /** F-DATA-02: バックアップの中身とファイル名 */
+    backup(): { text: string; fileName: string } {
+      const t = clock();
+      return {
+        text: serializeBackup(createBackup(items, settings, t)),
+        fileName: backupFileName(t),
+      };
+    },
+
+    /** F-DATA-03: 検証済みのデータで全件を置き換える。失敗したら何も変えない */
+    async restore(next: Item[], nextSettings: Settings): Promise<boolean> {
+      try {
+        await repo.replaceAll(next, nextSettings);
+      } catch {
+        return false;
+      }
+      items = next;
+      settings = nextSettings;
+      now = clock();
+      showToast(`${next.length}件の項目を復元しました`);
+      return true;
+    },
 
     /** F-EDIT-01/02: 項目を追加する（手動並び順の先頭） */
     async addItem(draft: ItemDraft) {

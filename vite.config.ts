@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
 
 // テストは日本時間を基準にする（docs/test-plan.md 1 章）
 process.env.TZ ??= 'Asia/Tokyo';
@@ -10,6 +11,9 @@ process.env.TZ ??= 'Asia/Tokyo';
 export default defineConfig({
   // GitHub Pages のサブパスで配信するときは BASE_PATH=/<repo>/ を渡す
   base: process.env.BASE_PATH ?? '/',
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [
     svelte(),
     VitePWA({

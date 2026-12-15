@@ -20,6 +20,7 @@ async function shot(
     detail?: boolean;
     add?: boolean;
     drag?: boolean;
+    settings?: boolean;
     scroll?: number;
   },
 ) {
@@ -36,6 +37,10 @@ async function shot(
   await page.goto(opts.demo ? `${base}/?demo` : base);
   await page.getByRole('heading', { name: 'Since' }).waitFor();
   await page.waitForTimeout(300);
+  if (opts.settings) {
+    await page.getByRole('button', { name: '設定' }).tap();
+    await page.waitForTimeout(600);
+  }
   if (opts.drag) {
     // 1 枚目を長押しして、2 枚目と 3 枚目の間まで動かしたところ
     const cdp = await context.newCDPSession(page);
@@ -83,6 +88,8 @@ await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
 await shot('detail-dark', { demo: true, detail: true, dark: true });
 await shot('drag-light', { demo: true, drag: true });
 await shot('drag-dark', { demo: true, drag: true, dark: true });
+await shot('settings-light', { demo: true, settings: true });
+await shot('settings-dark', { demo: true, settings: true, dark: true });
 await shot('add-light', { demo: true, add: true });
 await shot('add-light-scrolled', { demo: true, add: true, scroll: 400 });
 await shot('add-dark', { demo: true, add: true, dark: true, scroll: 400 });
