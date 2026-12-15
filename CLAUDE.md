@@ -47,18 +47,20 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - devcontainer 更新（Node 22 確認済み。Playwright は M1 で `package.json` 作成後に `npx playwright install --with-deps chromium` で導入）
 - 実装計画 `docs/plan.md` v0.2 承認（ドラッグは自前 Pointer Events、アイコン 24×24 塗り・40 種、10 色パレット＋コントラストテスト）
 - `git init -b main` と初回コミット、テスト計画 v0.2・仕様書 v0.3 のコミット
-- M1 雛形（ブランチ `chore/m1-scaffold`）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
+- M1 雛形（PR #1 でマージ済み）: Vite 8 / Svelte 5 / TS 6 / Biome / Vitest（unit=node, component=jsdom）/ Playwright / vite-plugin-pwa 最小構成 / CI ワークフロー / 要件 ID 網羅チェック・バンドルサイズチェックのスクリプト
 
 **未着手 / 次にやること**
-1. M1 の確認・マージ（ユーザー確認待ち）
-2. M2（`feat/m2-domain`）から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
-3. M1 の終わりに GitHub リポジトリ名・公開範囲をユーザーに確認して `gh repo create`（Pages 無料利用には public が必要）
+1. M2（`feat/m2-domain`）: ドメイン関数とテスト実装済み、PR でユーザー確認待ち。以降 M3 から順に、作業ブランチでテスト → 実装 → ユーザー確認 → マージ
+2. マージは PR を作って CI 通過を確認してから（ユーザー確認のうえ `gh pr merge --merge --delete-branch`）
 
 **メモ**
+- GitHub リポジトリ: https://github.com/millibar/since （public）。CI は PR と main への push で動く
 - TypeScript は 6 系に固定（svelte-check 4.8 の peer が TS 7.0 を受け付けないため）
 - `npm audit` の moderate 4 件は vite-plugin-pwa → workbox-build（ビルド時のみ）由来。修正版が出たら更新する
 - E2E は必ず `tests/e2e/fixtures.ts` の `test` を使う（N-05: 外部通信を検出して失敗させる）
 - `check:req` は仕様にない ID の参照で失敗、未網羅は表示のみ。全マイルストーン完了後に `--strict` を CI で有効にする
 - テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
+- ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
+- `Item.icon` / `Item.color` は `string` 型（復元データの未知 ID を保持するため）。表示時に `resolveIcon` / `resolveColor` を通す
 - 以前の会話で素の HTML/JS 版を書きかけたが破棄済み（ファイルは残っていない）
 - iPhone 実機でインストールするには HTTPS が必要。GitHub Pages で公開する（Actions でテスト通過後にデプロイ）
