@@ -126,6 +126,8 @@ onMount(() => {
         items={app.sorted}
         reducedMotion={prefersReducedMotion.current}
         onMove={(id, from, to) => app.move(id, to - from)}
+        onDelete={(id) => app.deleteItem(id)}
+        deleteLabel={(item) => `${item.name}を削除`}
       >
         {#snippet row(item)}
           <ItemCard
