@@ -38,7 +38,9 @@ async function dragHandle(page: Page, dy: number, holdMs = 0) {
 }
 
 test.describe('詳細画面', () => {
-  test('F-DETAIL-03 カードで記録 → 履歴で昨日に直すと、一覧の経過が「1日」になる', async ({ page }) => {
+  test('F-DETAIL-03 カードで記録 → 履歴で昨日に直すと、一覧の経過が「1日」になる', async ({
+    page,
+  }) => {
     await openWith(page, [barber()]);
     await page.getByRole('button', { name: '床屋を記録' }).tap();
     await expect(card(page, '床屋')).toContainText('たった今');

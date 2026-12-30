@@ -40,7 +40,6 @@ const app = createAppState(repo, clock);
 // 詳細シート（F-DETAIL-01）。閉じるアニメーション中も内容を残すため、最後に表示した項目を保持する
 let detailId = $state<string | null>(null);
 const detailItem = $derived(app.items.find((i) => i.id === detailId));
-const detailIndex = $derived(app.sorted.findIndex((i) => i.id === detailId));
 let shown = $state.raw<Item | null>(null);
 $effect(() => {
   if (detailItem) shown = detailItem;
@@ -56,6 +55,11 @@ type EditTarget =
 let edit = $state.raw<EditTarget | null>(null);
 let editShown = $state.raw<EditTarget | null>(null);
 let editSeq = 0;
+// F-SORT-06: 編集中の項目の、表示中の並びでの位置
+const editIndex = $derived.by(() => {
+  const target = editShown;
+  return target?.mode === 'edit' ? app.sorted.findIndex((i) => i.id === target.item.id) : -1;
+});
 $effect(() => {
   if (edit) editShown = edit;
 });
@@ -159,21 +163,8 @@ onMount(() => {
     <DetailSheet
       item={shown}
       now={app.now}
-      canMoveUp={detailIndex > 0}
-      canMoveDown={detailIndex >= 0 && detailIndex < app.sorted.length - 1}
-      onRecordNow={async () => {
-        const result = await app.record(id);
-        if (result.ok) closeDetail();
-        return result;
-      }}
-      onRecordAt={async (t) => {
-        const result = await app.recordAt(id, t);
-        if (result.ok) closeDetail();
-        return result;
-      }}
       onEditRecord={(index, t) => app.editRecord(id, index, t)}
       onDeleteRecord={(index) => app.deleteRecord(id, index)}
-      onMove={(delta) => app.move(id, delta)}
     />
   {/if}
 </BottomSheet>
@@ -242,6 +233,9 @@ onMount(() => {
           mode="edit"
           initial={editShown.item}
           getNow={clock}
+          canMoveUp={editIndex > 0}
+          canMoveDown={editIndex >= 0 && editIndex < app.sorted.length - 1}
+          onMove={(delta) => app.move(id, delta)}
           onSave={async (fields) => {
             await app.updateItem(id, fields);
             closeEdit();

@@ -84,7 +84,9 @@ describe('F-DETAIL-03 履歴', () => {
     await renderApp([barber()]);
     const dialog = await openDetail('床屋');
     expect(within(dialog).queryByRole('button', { name: '今やった' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'この日時で記録' })).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: 'この日時で記録' }),
+    ).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText('記録する日時')).not.toBeInTheDocument();
   });
 

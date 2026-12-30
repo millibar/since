@@ -14,7 +14,7 @@ import {
 } from '../../domain/catalog';
 import { parseDateTimeLocal, toDateTimeLocal } from '../../domain/dateLabel';
 import type { Preset } from '../../domain/presets';
-import { quickPick, validateRecordTime } from '../../domain/recordTime';
+import { validateRecordTime, yesterdayAt } from '../../domain/recordTime';
 import type { Item } from '../../domain/types';
 import { validateMemo, validateName } from '../../domain/validate';
 import IconBadge from '../components/IconBadge.svelte';
@@ -27,9 +27,12 @@ let {
   mode,
   initial,
   getNow = () => Date.now(),
+  canMoveUp = false,
+  canMoveDown = false,
   onAdd,
   onSave,
   onDelete,
+  onMove,
 }: {
   mode: 'add' | 'edit';
   /** 編集する項目、またはプリセット */
@@ -38,6 +41,10 @@ let {
   onAdd?: (draft: ItemDraft) => void;
   onSave?: (fields: Fields) => void;
   onDelete?: () => void;
+  /** F-SORT-06: 並び順を 1 つ動かす（編集時のみ。押すとすぐ反映・保存する） */
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onMove?: (delta: -1 | 1) => void;
 } = $props();
 
 // フォームの初期値は開いたときに一度だけ読む
@@ -71,7 +78,7 @@ function lastDone(now: number): { ok: true; history: number[] } | { ok: false; e
     case 'now':
       return { ok: true, history: [now] };
     case 'yesterday':
-      return { ok: true, history: [quickPick('yesterday', now)] };
+      return { ok: true, history: [yesterdayAt(now)] };
     case 'custom': {
       const result = validateRecordTime(parseDateTimeLocal(lastValue), now);
       return result.ok ? { ok: true, history: [result.value] } : result;
@@ -195,6 +202,19 @@ function submit(e: SubmitEvent) {
 
   <button class="submit" type="submit">{mode === 'add' ? '追加する' : '保存'}</button>
 
+  {#if mode === 'edit' && onMove}
+    <div class="group">
+      <p class="group-title">並び順</p>
+      <div class="move">
+        <button class="secondary" type="button" disabled={!canMoveUp} onclick={() => onMove(-1)}>
+          上へ移動
+        </button>
+        <button class="secondary" type="button" disabled={!canMoveDown} onclick={() => onMove(1)}>
+          下へ移動
+        </button>
+      </div>
+    </div>
+  {/if}
   {#if mode === 'edit'}
     <button class="delete" type="button" onclick={() => onDelete?.()}>この項目を削除</button>
   {/if}
@@ -359,7 +379,11 @@ button {
   border-radius: 12px;
   transition: transform var(--dur-fast) var(--ease-out);
 }
-button:active {
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:active:not(:disabled) {
   transform: scale(0.97);
 }
 .submit {
@@ -375,5 +399,16 @@ button:active {
   background: var(--cell);
   color: var(--danger);
   font-weight: 700;
+}
+.move {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.secondary {
+  padding: 0 16px;
+  background: var(--cell);
+  color: var(--text);
+  font-weight: 600;
 }
 </style>

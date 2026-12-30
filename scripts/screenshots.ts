@@ -19,6 +19,7 @@ async function shot(
     record?: boolean;
     detail?: boolean;
     add?: boolean;
+    edit?: boolean;
     drag?: boolean;
     settings?: boolean;
     ios?: boolean;
@@ -70,12 +71,18 @@ async function shot(
       .tap();
     await page.waitForTimeout(250);
   }
-  if (opts.detail || opts.add) {
+  if (opts.detail || opts.add || opts.edit) {
     if (opts.add) await page.getByRole('button', { name: '項目を追加' }).tap();
     else await page.locator('.name').first().tap();
-    const dialog = page.getByRole('dialog');
+    let dialog = page.getByRole('dialog');
     await dialog.waitFor();
     await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    if (opts.edit) {
+      await dialog.getByRole('button', { name: '編集' }).tap();
+      dialog = page.getByRole('dialog', { name: '項目を編集' });
+      await dialog.waitFor();
+      await page.waitForTimeout(800);
+    }
     if (opts.scroll) {
       await dialog.locator('.content').evaluate((el, y) => el.scrollTo(0, y), opts.scroll);
     }
@@ -102,5 +109,7 @@ await shot('settings-dark', { demo: true, settings: true, dark: true });
 await shot('add-light', { demo: true, add: true });
 await shot('add-light-scrolled', { demo: true, add: true, scroll: 400 });
 await shot('add-dark', { demo: true, add: true, dark: true, scroll: 400 });
+await shot('edit-light-scrolled', { demo: true, edit: true, scroll: 2000 });
+await shot('edit-dark-scrolled', { demo: true, edit: true, dark: true, scroll: 2000 });
 await browser.close();
 console.log(`保存しました: ${out}`);

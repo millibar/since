@@ -2,7 +2,7 @@
 
 const newestFirst = (a: number, b: number) => b - a;
 
-/** F-REC-04: 記録を追加する（過去の日時でも正しい位置に入る） */
+/** F-REC-01: 記録を追加する（端末の時計が戻っていても新しい順の正しい位置に入る） */
 export function addRecord(history: readonly number[], t: number): number[] {
   return [...history, t].sort(newestFirst);
 }

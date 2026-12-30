@@ -4,10 +4,10 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書 v0.4（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v0.5（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
-- `docs/test-plan.md` — テスト計画 v0.2（要件 ID ⇔ テストケースの対応表。承認済み）
+- `docs/test-plan.md` — テスト計画 v0.3（要件 ID ⇔ テストケースの対応表）
 
 ## 技術スタック
 
@@ -62,14 +62,14 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - E2E で書き込み直後に `page.reload()` するときは、`seed.ts` の `stored()` / `storedItem()` で保存済みになったのを `expect.poll` で待つ（画面は保存完了を待たずに更新されるため、CI で取りこぼす）
 - `check:req` は `--strict`（M9 から）: 仕様にない ID の参照・未網羅の ID があると失敗する
 - テストのコメントに要件 ID を書くと網羅扱いになるので、未実装の ID はコメントに書かない
-- ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（クイック選択・未来日時）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
+- ドメイン: `src/domain/` — `catalog`（アイコン/色 ID・フォールバック）, `elapsed`（`calendarDiff`/`elapsedShort`/`elapsedLong`/`formatSpan`）, `dateLabel`, `sort`, `stats`, `validate`（書記素で文字数を数える）, `recordTime`（「昨日」の日時・未来日時の検証）, `backup`。日数は実時間でなく端末ローカルの暦で数える（夏時間対策）
 - 永続化: `src/data/` — `Repository` インターフェース、`openIdbRepository`（DB 名 `since`、v1、stores: `items`(keyPath id) / `meta`(settings)）、`createMemoryRepository`（テスト用）、`withPersistenceRequest`（F-DATA-04）、`createAppRepository()`（本番用の組み立て）。契約テスト `tests/unit/data/repositoryContract.ts` を両実装に適用
 - 状態: `src/app/state.svelte.ts` の `createAppState(repo, clock)`（Svelte 5 runes、items は `$state.raw` で丸ごと置き換え）。UI: `src/ui/components/`、パレットは `src/ui/palette.ts` が正（起動時に CSS 変数 `--color-<id>` として注入）。CSS の `light-dark()` は iOS 17.5 未満で使えないので使わない
 - アイコン: `src/ui/icons/icons.ts`（レイヤー = 塗り − 抜き（マスク）、線は stroke 指定、ヘルパー circle/rect/line）。`Icon.svelte` は `{@html iconMarkup(...)}`（マスク id は `$props.id()`）。描画範囲は `tests/e2e/icons.spec.ts` が実描画で確認、目視は `node scripts/icon-sheet.ts <png>`
 - 並び替え: `SortableList`（長押し判定・挿入位置・ずれ・自動スクロールは `src/domain/drag.ts` の純粋関数）。ドラッグ中は touchmove を取り消してスクロールを止め、直後の click は無視する。E2E のタッチ操作は `tests/e2e/touch.ts`（CDP の Input.dispatchTouchEvent）
 - 設定: `SettingsSheet`（並び順・書き出し・復元・アプリ情報）。書き出しは `src/ui/saveFile.ts`（共有シートでファイルを渡せれば共有、なければダウンロード）。バージョン表示は `__APP_VERSION__`（vite の define、型は `src/env.d.ts`）
 - 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。詳細 →「編集」→ 保存/閉じるで詳細に戻る、削除で一覧へ
-- 詳細: `BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
+- 詳細: 記録ボタンは置かない（v0.5。記録はカードからのみ、過去日時は履歴で修正）。「上へ/下へ移動」は `EditSheet`（編集時）にある。`BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
 - Biome は Svelte の `<script>` 内を字下げなしで整形する（置換で編集するときは注意）
 - 開発用: `npm run dev` で `/?demo` を開くとサンプルデータが入る。`node scripts/screenshots.ts <出力先>`（開発サーバー起動中）で確認用スクリーンショット
 - `Item.icon` / `Item.color` は `string` 型（復元データの未知 ID を保持するため）。表示時に `resolveIcon` / `resolveColor` を通す
