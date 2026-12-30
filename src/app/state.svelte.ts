@@ -84,7 +84,7 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
 
   const find = (id: string) => items.find((i) => i.id === id);
 
-  /** F-REC-04/05: 指定の日時で記録する（未来は拒否） */
+  /** F-REC-01/05: 指定の日時で記録する（未来は拒否） */
   async function recordAt(id: string, t: number): Promise<Result<number>> {
     now = clock();
     const checked = validateRecordTime(t, now);
@@ -137,8 +137,6 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
     async record(id: string): Promise<Result<number>> {
       return recordAt(id, clock());
     },
-
-    recordAt,
 
     /** F-DETAIL-03: index 番目の記録の日時を修正する（未来は拒否） */
     async editRecord(id: string, index: number, t: number): Promise<Result<number>> {

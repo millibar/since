@@ -187,6 +187,66 @@ describe('F-EDIT-03 最後にやった日時（追加時のみ）', () => {
   });
 });
 
+describe('F-SORT-06 上へ / 下へ移動（編集画面）', () => {
+  const three = () => [
+    makeItem('a', { name: 'A', order: 0, history: [NOW - DAY] }),
+    makeItem('b', { name: 'B', order: 1, history: [NOW - 9 * DAY] }),
+    makeItem('c', { name: 'C', order: 2, history: [NOW - 3 * DAY] }),
+  ];
+
+  it('下へ / 上へ移動で順序が変わり、すぐ保存される', async () => {
+    const { repo } = await renderApp(three());
+    const dialog = await openEdit('A');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
+    await flush();
+    expect(cardNames()).toEqual(['B', 'A', 'C']);
+    await fireEvent.click(within(dialog).getByRole('button', { name: '上へ移動' }));
+    await flush();
+    expect(cardNames()).toEqual(['A', 'B', 'C']);
+    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
+    await flush();
+    const saved = (await repo.listItems()).sort((x, y) => x.order - y.order);
+    expect(saved.map((i) => i.name)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('先頭では「上へ移動」、末尾では「下へ移動」が無効', async () => {
+    await renderApp(three());
+    const first = await openEdit('A');
+    expect(within(first).getByRole('button', { name: '上へ移動' })).toBeDisabled();
+    expect(within(first).getByRole('button', { name: '下へ移動' })).toBeEnabled();
+    await fireEvent.keyDown(first, { key: 'Escape' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await fireEvent.keyDown(screen.getByRole('dialog', { name: 'A' }), { key: 'Escape' });
+    await closedAll();
+    const last = await openEdit('C');
+    expect(within(last).getByRole('button', { name: '上へ移動' })).toBeEnabled();
+    expect(within(last).getByRole('button', { name: '下へ移動' })).toBeDisabled();
+  });
+
+  it('追加画面・詳細画面には出さない', async () => {
+    await renderApp(three());
+    const add = await openAdd();
+    expect(within(add).queryByRole('button', { name: '上へ移動' })).not.toBeInTheDocument();
+    await fireEvent.keyDown(add, { key: 'Escape' });
+    await closedAll();
+    await fireEvent.click(screen.getByText('A', { selector: '.name' }));
+    await flush();
+    const detail = screen.getByRole('dialog', { name: 'A' });
+    expect(within(detail).queryByRole('button', { name: '上へ移動' })).not.toBeInTheDocument();
+  });
+
+  it('F-SORT-04 手動以外の並び順なら、表示中の順序を基準に手動へ切り替えてトーストで知らせる', async () => {
+    const { repo } = await renderApp(three(), { sort: 'elapsed-desc' });
+    expect(cardNames()).toEqual(['B', 'C', 'A']);
+    const dialog = await openEdit('C');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
+    await flush();
+    expect(cardNames()).toEqual(['B', 'A', 'C']);
+    expect(await repo.getSettings()).toEqual({ sort: 'manual' });
+    expect(screen.getByRole('status')).toHaveTextContent('並び順を「手動」に切り替えました');
+  });
+});
+
 describe('F-EDIT-04 F-LIST-05 プリセット', () => {
   it('空状態のプリセットをタップすると、名前・アイコン・色が入った追加シートが開く', async () => {
     await renderApp();

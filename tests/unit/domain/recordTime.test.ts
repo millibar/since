@@ -1,20 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { quickPick, validateRecordTime } from '../../../src/domain/recordTime';
-import { at, HOUR, NOW, SEC } from './helpers';
+import { validateRecordTime, yesterdayAt } from '../../../src/domain/recordTime';
+import { at, NOW, SEC } from './helpers';
 
-describe('F-REC-04 クイック選択の日時', () => {
-  it('今', () => expect(quickPick('now', NOW)).toBe(NOW));
-  it('1時間前 = 60 分前', () => expect(quickPick('hour-ago', NOW)).toBe(NOW - HOUR));
-  it('昨日 / 一昨日 / 1週間前 = 同じ時刻で暦の日を戻す', () => {
-    expect(quickPick('yesterday', NOW)).toBe(at(2026, 12, 14, 10));
-    expect(quickPick('day-before-yesterday', NOW)).toBe(at(2026, 12, 13, 10));
-    expect(quickPick('week-ago', NOW)).toBe(at(2026, 12, 8, 10));
+describe('F-EDIT-03 「昨日」の日時', () => {
+  it('同じ時刻で暦の日を 1 日戻す', () => {
+    expect(yesterdayAt(NOW)).toBe(at(2026, 12, 14, 10));
   });
   it('年初・月初をまたぐ', () => {
-    const now = at(2027, 1, 1, 8, 30);
-    expect(quickPick('yesterday', now)).toBe(at(2026, 12, 31, 8, 30));
-    expect(quickPick('week-ago', now)).toBe(at(2026, 12, 25, 8, 30));
-    expect(quickPick('day-before-yesterday', at(2026, 3, 1, 7))).toBe(at(2026, 2, 27, 7));
+    expect(yesterdayAt(at(2027, 1, 1, 8, 30))).toBe(at(2026, 12, 31, 8, 30));
+    expect(yesterdayAt(at(2026, 3, 1, 7))).toBe(at(2026, 2, 28, 7));
   });
 });
 

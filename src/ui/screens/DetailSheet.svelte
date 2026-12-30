@@ -2,67 +2,26 @@
 import { resolveColor } from '../../domain/catalog';
 import { formatDateTime, parseDateTimeLocal, toDateTimeLocal } from '../../domain/dateLabel';
 import { elapsedLong, elapsedShort, formatSpan } from '../../domain/elapsed';
-import { type QuickPick, quickPick } from '../../domain/recordTime';
 import { computeStats, intervals } from '../../domain/stats';
 import type { Item, Result } from '../../domain/types';
 
 let {
   item,
   now,
-  canMoveUp,
-  canMoveDown,
-  onRecordNow,
-  onRecordAt,
   onEditRecord,
   onDeleteRecord,
-  onMove,
 }: {
   item: Item;
   now: number;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onRecordNow: () => Promise<Result<number>>;
-  onRecordAt: (t: number) => Promise<Result<number>>;
   onEditRecord: (index: number, t: number) => Promise<Result<number>>;
   onDeleteRecord: (index: number) => Promise<void>;
-  onMove: (delta: -1 | 1) => void;
 } = $props();
-
-const QUICK: { kind: QuickPick; label: string }[] = [
-  { kind: 'hour-ago', label: '1時間前' },
-  { kind: 'yesterday', label: '昨日' },
-  { kind: 'day-before-yesterday', label: '一昨日' },
-  { kind: 'week-ago', label: '1週間前' },
-];
 
 const last = $derived(item.history[0]);
 const elapsed = $derived(last === undefined ? null : elapsedShort(last, now));
 const long = $derived(last === undefined ? '' : elapsedLong(last, now));
 const stats = $derived(computeStats(item.history, now));
 const gaps = $derived(intervals(item.history));
-
-// 日時を指定して記録
-// svelte-ignore state_referenced_locally
-let recordValue = $state(toDateTimeLocal(now));
-let selectedQuick = $state<QuickPick | null>(null);
-let recordError = $state('');
-
-function pickQuick(kind: QuickPick) {
-  selectedQuick = kind;
-  recordValue = toDateTimeLocal(quickPick(kind, now));
-  recordError = '';
-}
-
-async function recordSpecified() {
-  const t = parseDateTimeLocal(recordValue);
-  const result = await onRecordAt(t);
-  recordError = result.ok ? '' : result.error;
-}
-
-async function recordNow() {
-  const result = await onRecordNow();
-  recordError = result.ok ? '' : result.error;
-}
 
 // 履歴の修正
 let editing = $state<number | null>(null);
@@ -73,7 +32,6 @@ function startEdit(index: number, t: number) {
   editing = editing === index ? null : index;
   editValue = toDateTimeLocal(t);
   editError = '';
-  recordError = '';
 }
 
 async function saveEdit(index: number) {
@@ -115,39 +73,6 @@ async function deleteRecord(index: number) {
     {:else}
       <p class="elapsed none" data-testid="elapsed">未記録</p>
     {/if}
-  </div>
-
-  <button class="record-now" type="button" onclick={recordNow}>今やった</button>
-
-  <div class="card">
-    <p class="card-title">日時を指定して記録</p>
-    <div class="chips">
-      {#each QUICK as q (q.kind)}
-        <button
-          class="chip"
-          type="button"
-          aria-pressed={selectedQuick === q.kind}
-          onclick={() => pickQuick(q.kind)}
-        >
-          {q.label}
-        </button>
-      {/each}
-    </div>
-    <label class="field">
-      <span class="field-label">記録する日時</span>
-      <input
-        type="datetime-local"
-        bind:value={recordValue}
-        oninput={() => {
-          selectedQuick = null;
-          recordError = '';
-        }}
-      >
-    </label>
-    {#if recordError}
-      <p class="error" role="alert">{recordError}</p>
-    {/if}
-    <button class="secondary" type="button" onclick={recordSpecified}>この日時で記録</button>
   </div>
 
   {#if stats}
@@ -226,18 +151,6 @@ async function deleteRecord(index: number) {
       </ul>
     </section>
   {/if}
-
-  <section class="card" aria-labelledby="order-title">
-    {@render section('並び順', 'order-title')}
-    <div class="move">
-      <button class="secondary" type="button" disabled={!canMoveUp} onclick={() => onMove(-1)}>
-        上へ移動
-      </button>
-      <button class="secondary" type="button" disabled={!canMoveDown} onclick={() => onMove(1)}>
-        下へ移動
-      </button>
-    </div>
-  </section>
 </div>
 
 <style>
@@ -307,20 +220,8 @@ button {
     transform var(--dur-fast) var(--ease-out),
     background-color var(--dur) var(--ease-out);
 }
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 button:active:not(:disabled) {
   transform: scale(0.97);
-}
-.record-now {
-  min-height: 56px;
-  border-radius: 16px;
-  background: var(--c);
-  color: var(--on-color);
-  font-size: 19px;
-  font-weight: 700;
 }
 .secondary {
   padding: 0 16px;
@@ -331,6 +232,8 @@ button:active:not(:disabled) {
   padding: 0 16px;
   background: var(--c);
   color: var(--on-color);
+  /* 色の上の文字は大きい文字（太字 18.66px 以上）にして 3:1 のコントラストで足りるようにする（N-03） */
+  font-size: 19px;
   font-weight: 700;
 }
 .danger {
@@ -347,28 +250,11 @@ button:active:not(:disabled) {
   border-radius: 16px;
   background: var(--cell);
 }
-.card-title,
 .section-title {
   margin: 0;
   font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  padding: 0 14px;
-  border-radius: 22px;
-  background: var(--fill);
-  font-size: 14px;
-}
-.chip[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--c) 18%, var(--cell));
-  color: var(--c);
-  box-shadow: inset 0 0 0 1.5px var(--c);
 }
 .field {
   display: flex;
@@ -466,11 +352,5 @@ input[type="datetime-local"] {
 }
 .editor-actions .danger {
   margin-right: auto;
-}
-
-.move {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 </style>
