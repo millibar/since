@@ -4,10 +4,10 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書 v0.5（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v0.6（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
-- `docs/test-plan.md` — テスト計画 v0.3（要件 ID ⇔ テストケースの対応表）
+- `docs/test-plan.md` — テスト計画 v0.4（要件 ID ⇔ テストケースの対応表）
 
 ## 技術スタック
 
@@ -67,6 +67,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - 状態: `src/app/state.svelte.ts` の `createAppState(repo, clock)`（Svelte 5 runes、items は `$state.raw` で丸ごと置き換え）。UI: `src/ui/components/`、パレットは `src/ui/palette.ts` が正（起動時に CSS 変数 `--color-<id>` として注入）。CSS の `light-dark()` は iOS 17.5 未満で使えないので使わない
 - アイコン: `src/ui/icons/icons.ts`（レイヤー = 塗り − 抜き（マスク）、線は stroke 指定、ヘルパー circle/rect/line）。`Icon.svelte` は `{@html iconMarkup(...)}`（マスク id は `$props.id()`）。描画範囲は `tests/e2e/icons.spec.ts` が実描画で確認、目視は `node scripts/icon-sheet.ts <png>`
 - 並び替え: `SortableList`（長押し判定・挿入位置・ずれ・自動スクロールは `src/domain/drag.ts` の純粋関数）。ドラッグ中は touchmove を取り消してスクロールを止め、直後の click は無視する。E2E のタッチ操作は `tests/e2e/touch.ts`（CDP の Input.dispatchTouchEvent）
+- スワイプで削除（F-SWIPE）: `SortableList` に `onDelete` を渡すと有効。判定は `src/domain/swipe.ts`（横>縦でスワイプ、半分以上 or 払いで開く）。開いている項目は `openId`（1 枚だけ）。閉じる契機は window の pointerdown（開いたカード以外）・click（削除ボタン以外）・scroll・Esc と、長押し開始・pointercancel。`li` は `touch-action: pan-y`。jsdom では `inert` が属性に反映されないのでテストはプロパティで見る
 - 設定: `SettingsSheet`（並び順・書き出し・復元・アプリ情報）。書き出しは `src/ui/saveFile.ts`（共有シートでファイルを渡せれば共有、なければダウンロード）。バージョン表示は `__APP_VERSION__`（vite の define、型は `src/env.d.ts`）
 - 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。詳細 →「編集」→ 保存/閉じるで詳細に戻る、削除で一覧へ
 - 詳細: 記録ボタンは置かない（v0.5。記録はカードからのみ、過去日時は履歴で修正）。「上へ/下へ移動」は `EditSheet`（編集時）にある。`BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
