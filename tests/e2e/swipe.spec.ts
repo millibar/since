@@ -46,10 +46,10 @@ test.describe('スワイプで削除', () => {
 
     await deleteButton(page, '項目2').tap();
     await expect.poll(() => names(page)).toEqual(['項目1', '項目3']);
-    await expect.poll(async () => (await stored(page)).length).toBe(2);
+    await expect.poll(async () => (await stored(page)).items.length).toBe(2);
     await page.getByRole('button', { name: '取り消す' }).tap();
     await expect.poll(() => names(page)).toEqual(['項目1', '項目2', '項目3']);
-    await expect.poll(async () => (await stored(page)).length).toBe(3);
+    await expect.poll(async () => (await stored(page)).items.length).toBe(3);
   });
 
   test('F-SWIPE-01 少しだけ動かして離すと元に戻り、右へスワイプすると閉じる', async ({ page }) => {

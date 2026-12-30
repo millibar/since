@@ -21,6 +21,7 @@ async function shot(
     add?: boolean;
     edit?: boolean;
     drag?: boolean;
+    swipe?: boolean;
     settings?: boolean;
     ios?: boolean;
     scroll?: number;
@@ -64,6 +65,25 @@ async function shot(
     }
     await page.waitForTimeout(400);
   }
+  if (opts.swipe) {
+    // 2 枚目を左へスワイプして削除ボタンを出したところ
+    const cdp = await context.newCDPSession(page);
+    const box = await page.locator('li').nth(1).boundingBox();
+    if (!box) throw new Error('カードがありません');
+    const y = box.y + box.height / 2;
+    const touchAt = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+      });
+    await touchAt('touchStart', box.x + 200);
+    for (let i = 1; i <= 10; i++) {
+      await touchAt('touchMove', box.x + 200 - 15 * i);
+      await page.waitForTimeout(20);
+    }
+    await touchAt('touchEnd', box.x + 50);
+    await page.waitForTimeout(500);
+  }
   if (opts.record) {
     await page
       .getByRole('button', { name: /を記録$/ })
@@ -103,6 +123,8 @@ await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
 await shot('detail-dark', { demo: true, detail: true, dark: true });
 await shot('drag-light', { demo: true, drag: true });
 await shot('drag-dark', { demo: true, drag: true, dark: true });
+await shot('swipe-light', { demo: true, swipe: true });
+await shot('swipe-dark', { demo: true, swipe: true, dark: true });
 await shot('install-ios', { demo: true, ios: true, scroll: 2000 });
 await shot('settings-light', { demo: true, settings: true });
 await shot('settings-dark', { demo: true, settings: true, dark: true });

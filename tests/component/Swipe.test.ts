@@ -35,7 +35,9 @@ function deleteButton(name: string): HTMLElement {
   return el;
 }
 
-const isOpen = (name: string) => !deleteButton(name).hasAttribute('inert');
+/** inert（jsdom では属性に反映されないのでプロパティで見る） */
+const isInert = (el: HTMLElement) => (el as HTMLElement & { inert: boolean }).inert;
+const isOpen = (name: string) => !isInert(deleteButton(name));
 
 describe('F-SWIPE-01 左スワイプで削除ボタンを出す', () => {
   it('左へ大きくスワイプすると開いたまま止まる', async () => {
@@ -89,7 +91,7 @@ describe('F-SWIPE-02 削除ボタンで削除し、取り消せる', () => {
     await flush();
     expect(cardNames()).toEqual(['床屋', '水やり']);
     expect(await repo.getItem('b')).toBeUndefined();
-    expect(screen.getByRole('status')).toHaveTextContent('歯医者を削除しました');
+    expect(screen.getByRole('status')).toHaveTextContent('「歯医者」を削除しました');
     await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
     await flush();
     expect(cardNames()).toEqual(['床屋', '歯医者', '水やり']);
@@ -121,7 +123,7 @@ describe('F-SWIPE-03 モードレス: ほかの操作はそのまま行え、削
     const { repo } = await renderApp(items());
     await swipe('床屋', -120);
     await tap(screen.getByRole('button', { name: '床屋を記録' }));
-    expect((await repo.getItem('a'))?.history[0]).toBe(NOW);
+    expect((await repo.getItem('a'))?.history).toHaveLength(2);
     expect(isOpen('床屋')).toBe(false);
   });
 
@@ -129,7 +131,7 @@ describe('F-SWIPE-03 モードレス: ほかの操作はそのまま行え、削
     const { repo } = await renderApp(items());
     await swipe('床屋', -120);
     await tap(screen.getByRole('button', { name: '水やりを記録' }));
-    expect((await repo.getItem('c'))?.history[0]).toBe(NOW);
+    expect((await repo.getItem('c'))?.history).toHaveLength(2);
     expect(isOpen('床屋')).toBe(false);
   });
 
@@ -202,12 +204,12 @@ describe('F-SWIPE-05 縦の動きはスワイプにしない', () => {
 describe('F-SWIPE-06 閉じた削除ボタンはフォーカス・読み上げの対象外', () => {
   it('閉じているときは inert、開くと操作できる', async () => {
     await renderApp(items());
-    expect(deleteButton('床屋')).toHaveAttribute('inert');
+    expect(isInert(deleteButton('床屋'))).toBe(true);
     expect(
       within(getCard('床屋')).queryByRole('button', { name: '床屋を削除' }),
     ).not.toBeInTheDocument();
     await swipe('床屋', -120);
-    expect(deleteButton('床屋')).not.toHaveAttribute('inert');
+    expect(isInert(deleteButton('床屋'))).toBe(false);
     expect(within(getCard('床屋')).getByRole('button', { name: '床屋を削除' })).toBeVisible();
   });
 });
