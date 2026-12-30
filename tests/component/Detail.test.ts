@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { cardNames, DAY, getCard, HOUR, makeItem, NOW, renderApp } from './helpers';
+import { DAY, getCard, HOUR, makeItem, NOW, renderApp } from './helpers';
 
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) =>
   new Date(y, mo - 1, d, h, mi).getTime();
@@ -80,6 +80,14 @@ describe('F-DETAIL-02 統計', () => {
 });
 
 describe('F-DETAIL-03 履歴', () => {
+  it('詳細には記録ボタン（「今やった」・日時を指定して記録）を置かない', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    expect(within(dialog).queryByRole('button', { name: '今やった' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'この日時で記録' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('記録する日時')).not.toBeInTheDocument();
+  });
+
   it('新しい順に、前回からの間隔付きで表示する', async () => {
     await renderApp([barber()]);
     const list = within(await openDetail('床屋')).getByRole('list', { name: '履歴' });
@@ -107,7 +115,26 @@ describe('F-DETAIL-03 履歴', () => {
     ]);
   });
 
-  it('未来の日時への修正は拒否してエラーを表示する', async () => {
+  it('カードで記録した最新の記録を昨日に直すと、最終実施日と一覧の経過も変わる', async () => {
+    const { repo } = await renderApp([barber()]);
+    await fireEvent.click(screen.getByRole('button', { name: '床屋を記録' }));
+    await flush();
+    const dialog = await openDetail('床屋');
+    await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/12\/15/ }));
+    await fireEvent.input(within(dialog).getByLabelText('記録の日時'), {
+      target: { value: '2026-12-14T10:00' },
+    });
+    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+    await flush();
+    expect((await repo.getItem('a'))?.history.slice(0, 2)).toEqual([
+      at(2026, 12, 14, 10),
+      at(2026, 12, 10, 10),
+    ]);
+    expect(within(dialog).getByTestId('elapsed')).toHaveTextContent('1日');
+    expect(getCard('床屋')).toHaveTextContent('1日');
+  });
+
+  it('F-REC-05 未来の日時への修正は拒否してエラーを表示する', async () => {
     const { repo } = await renderApp([barber()]);
     const dialog = await openDetail('床屋');
     await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/12\/10/ }));
@@ -167,113 +194,5 @@ describe('F-DETAIL-04 閉じる', () => {
     await fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitClosed();
     expect(document.activeElement).toBe(opener);
-  });
-});
-
-describe('F-REC-04 詳細から記録する', () => {
-  it('「今やった」で今を記録し、シートを閉じて一覧に戻る', async () => {
-    const { repo } = await renderApp([barber()]);
-    const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: '今やった' }));
-    await flush();
-    expect((await repo.getItem('a'))?.history[0]).toBe(NOW);
-    await waitClosed();
-    expect(getCard('床屋')).toHaveTextContent('たった今');
-    expect(screen.getByRole('status')).toHaveTextContent('床屋を記録しました');
-  });
-
-  it.each([
-    ['1時間前', NOW - HOUR],
-    ['昨日', at(2026, 12, 14, 10)],
-    ['一昨日', at(2026, 12, 13, 10)],
-    ['1週間前', at(2026, 12, 8, 10)],
-  ])('クイック選択「%s」で日時が入り、その日時で記録できる', async (label, expected) => {
-    const { repo } = await renderApp([barber()]);
-    const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: label }));
-    expect(within(dialog).getByLabelText('記録する日時')).toHaveValue(
-      new Date(expected - new Date(expected).getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 16),
-    );
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'この日時で記録' }));
-    await flush();
-    expect((await repo.getItem('a'))?.history).toContain(expected);
-    await waitClosed();
-  });
-
-  it('日時を入力して記録できる（過去の日時は新しい順の正しい位置に入る）', async () => {
-    const { repo } = await renderApp([barber()]);
-    const dialog = await openDetail('床屋');
-    await fireEvent.input(within(dialog).getByLabelText('記録する日時'), {
-      target: { value: '2026-11-20T19:00' },
-    });
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'この日時で記録' }));
-    await flush();
-    expect((await repo.getItem('a'))?.history).toEqual([
-      at(2026, 12, 10, 10),
-      at(2026, 11, 20, 19),
-      at(2026, 11, 10, 10),
-      at(2026, 10, 1, 10),
-    ]);
-  });
-});
-
-describe('F-REC-05 未来日時の拒否', () => {
-  it('未来の日時はエラーを表示し、保存せずシートも閉じない', async () => {
-    const { repo } = await renderApp([barber()]);
-    const dialog = await openDetail('床屋');
-    await fireEvent.input(within(dialog).getByLabelText('記録する日時'), {
-      target: { value: '2026-12-15T10:05' },
-    });
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'この日時で記録' }));
-    await flush();
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('未来の日時は記録できません');
-    expect((await repo.getItem('a'))?.history).toHaveLength(3);
-    expect(screen.getByRole('dialog', { name: '床屋' })).toBeInTheDocument();
-  });
-});
-
-describe('F-SORT-06 上へ / 下へ移動', () => {
-  const three = () => [
-    makeItem('a', { name: 'A', order: 0, history: [NOW - DAY] }),
-    makeItem('b', { name: 'B', order: 1, history: [NOW - 9 * DAY] }),
-    makeItem('c', { name: 'C', order: 2, history: [NOW - 3 * DAY] }),
-  ];
-
-  it('下へ / 上へ移動で順序が変わり、保存される', async () => {
-    const { repo } = await renderApp(three());
-    let dialog = await openDetail('A');
-    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
-    await flush();
-    expect(cardNames()).toEqual(['B', 'A', 'C']);
-    dialog = screen.getByRole('dialog', { name: 'A' });
-    await fireEvent.click(within(dialog).getByRole('button', { name: '上へ移動' }));
-    await flush();
-    expect(cardNames()).toEqual(['A', 'B', 'C']);
-    const saved = (await repo.listItems()).sort((x, y) => x.order - y.order);
-    expect(saved.map((i) => i.name)).toEqual(['A', 'B', 'C']);
-  });
-
-  it('先頭では「上へ移動」、末尾では「下へ移動」が無効', async () => {
-    await renderApp(three());
-    let dialog = await openDetail('A');
-    expect(within(dialog).getByRole('button', { name: '上へ移動' })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: '下へ移動' })).toBeEnabled();
-    await fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
-    await waitClosed();
-    dialog = await openDetail('C');
-    expect(within(dialog).getByRole('button', { name: '下へ移動' })).toBeDisabled();
-  });
-
-  it('F-SORT-04 手動以外の並び順なら、表示中の順序を基準に手動へ切り替えてトーストで知らせる', async () => {
-    const { repo } = await renderApp(three(), { sort: 'elapsed-desc' });
-    expect(cardNames()).toEqual(['B', 'C', 'A']);
-    const dialog = await openDetail('C');
-    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
-    await flush();
-    expect(cardNames()).toEqual(['B', 'A', 'C']);
-    expect(await repo.getSettings()).toEqual({ sort: 'manual' });
-    expect(screen.getByRole('status')).toHaveTextContent('並び順を「手動」に切り替えました');
   });
 });

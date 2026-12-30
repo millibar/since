@@ -38,11 +38,17 @@ async function dragHandle(page: Page, dy: number, holdMs = 0) {
 }
 
 test.describe('詳細画面', () => {
-  test('F-REC-04 詳細から「昨日」で記録するとシートが閉じ、一覧に反映される', async ({ page }) => {
+  test('F-DETAIL-03 カードで記録 → 履歴で昨日に直すと、一覧の経過が「1日」になる', async ({ page }) => {
     await openWith(page, [barber()]);
+    await page.getByRole('button', { name: '床屋を記録' }).tap();
+    await expect(card(page, '床屋')).toContainText('たった今');
     const dialog = await openDetail(page, '床屋');
-    await dialog.getByRole('button', { name: '昨日', exact: true }).tap();
-    await dialog.getByRole('button', { name: 'この日時で記録' }).tap();
+    const history = dialog.getByRole('list', { name: '履歴' });
+    await history.getByRole('button').first().tap();
+    await dialog.getByLabel('記録の日時').fill('2026-12-14T10:00');
+    await dialog.getByRole('button', { name: '保存' }).tap();
+    await expect(history.getByRole('button').first()).toContainText('2026/12/14(月) 10:00');
+    await dialog.getByRole('button', { name: '閉じる' }).tap();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(card(page, '床屋')).toContainText('1日');
     await expect(card(page, '床屋')).toContainText('昨日 10:00');

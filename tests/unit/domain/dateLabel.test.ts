@@ -58,7 +58,7 @@ describe('F-DETAIL-01 最終実施日時・履歴の表記（年・曜日・時�
   });
 });
 
-describe('F-REC-04 日時入力欄（datetime-local）との変換', () => {
+describe('F-DETAIL-03 / F-EDIT-03 日時入力欄（datetime-local）との変換', () => {
   it('epoch ms → 「2026-12-05T09:05」（ローカル時刻、0 埋め）', () => {
     expect(toDateTimeLocal(at(2026, 12, 5, 9, 5, 30))).toBe('2026-12-05T09:05');
   });
