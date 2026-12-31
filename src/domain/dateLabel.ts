@@ -28,6 +28,13 @@ export function formatDateTime(t: number): string {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]}) ${time(d)}`;
 }
 
+/** F-EDIT-03: 追加シートの日時（12/15(火) 10:00 / 年が異なれば 2025/3/4(火) 9:05） */
+export function formatDateTimeShort(t: number, now: number): string {
+  const d = new Date(t);
+  const md = `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]}) ${time(d)}`;
+  return d.getFullYear() === new Date(now).getFullYear() ? md : `${d.getFullYear()}/${md}`;
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** 日時入力欄（input type="datetime-local"）の値にする（ローカル時刻、分まで） */

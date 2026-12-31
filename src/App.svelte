@@ -224,6 +224,7 @@ onMount(() => {
           mode="add"
           initial={editShown.preset}
           getNow={clock}
+          now={app.now}
           onAdd={(draft) => {
             app.addItem(draft);
             edit = null;

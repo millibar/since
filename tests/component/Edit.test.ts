@@ -73,7 +73,6 @@ describe('F-EDIT-02 入力（アイコン・色・名前・メモ）', () => {
     await fireEvent.click(within(dialog).getByRole('radio', { name: '電池' }));
     await fireEvent.click(within(dialog).getByRole('radio', { name: '黄色' }));
     await type(dialog, 'メモ', '単3 を 4 本');
-    await fireEvent.click(within(dialog).getByRole('radio', { name: '未記録' }));
     await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
     await closedAll();
     const [item] = await repo.listItems();
@@ -82,7 +81,7 @@ describe('F-EDIT-02 入力（アイコン・色・名前・メモ）', () => {
       icon: 'battery',
       color: 'yellow',
       memo: '単3 を 4 本',
-      history: [],
+      history: [NOW],
       createdAt: NOW,
     });
     expect(getCard('電池交換').querySelector('[data-icon="battery"]')).not.toBeNull();
@@ -134,18 +133,55 @@ describe('F-EDIT-02 入力（アイコン・色・名前・メモ）', () => {
 });
 
 describe('F-EDIT-03 最後にやった日時（追加時のみ）', () => {
-  it.each([
-    ['今', [NOW]],
-    ['昨日', [at(2026, 12, 14, 10)]],
-    ['未記録', []],
-  ])('「%s」', async (label, history) => {
+  const shown = (dialog: HTMLElement) => within(dialog).getByTestId('last-done');
+  const radio = (dialog: HTMLElement, name: string) => within(dialog).getByRole('radio', { name });
+
+  it('選択肢は「今」「昨日」だけで、既定は「今」。日時を常に表示する', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    const radios = within(within(dialog).getByRole('radiogroup', { name: '最後にやったのは' }))
+      .getAllByRole('radio')
+      .map((r) => r.getAttribute('aria-label') ?? r.closest('label')?.textContent?.trim());
+    expect(radios).toEqual(['今', '昨日']);
+    expect(radio(dialog, '今')).toBeChecked();
+    expect(shown(dialog)).toHaveTextContent('12/15(火) 10:00');
+    expect(within(dialog).queryByRole('radio', { name: '未記録' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: '日時指定' })).not.toBeInTheDocument();
+  });
+
+  it('「今」の間は時計に合わせて表示が更新され、追加した時刻で記録する', async () => {
     const { repo } = await renderApp();
     const dialog = await openAdd();
     await type(dialog, '名前', '床屋');
-    await fireEvent.click(within(dialog).getByRole('radio', { name: label }));
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(shown(dialog)).toHaveTextContent('12/15(火) 10:02');
     await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
     await closedAll();
-    expect((await repo.listItems())[0]?.history).toEqual(history);
+    expect((await repo.listItems())[0]?.history).toEqual([NOW + 2 * 60_000]);
+  });
+
+  it('「昨日」を選ぶと表示が昨日になり、時間がたっても変わらない。その日時で記録する', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await fireEvent.click(radio(dialog, '昨日'));
+    expect(shown(dialog)).toHaveTextContent('12/14(月) 10:00');
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(shown(dialog)).toHaveTextContent('12/14(月) 10:00');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await closedAll();
+    expect((await repo.listItems())[0]?.history).toEqual([at(2026, 12, 14, 10)]);
+  });
+
+  it('「昨日」→「今」で現在時刻に戻り、自動更新も再開する', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    await fireEvent.click(radio(dialog, '昨日'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    await fireEvent.click(radio(dialog, '今'));
+    expect(shown(dialog)).toHaveTextContent('12/15(火) 10:01');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(shown(dialog)).toHaveTextContent('12/15(火) 10:02');
   });
 
   it('「昨日」で追加すると、一覧の経過が「1日」になる（表示中の現在時刻を更新する）', async () => {
@@ -153,37 +189,89 @@ describe('F-EDIT-03 最後にやった日時（追加時のみ）', () => {
     vi.setSystemTime(NOW + 10_000); // 一覧の最終更新から少し時間がたっている
     const dialog = await openAdd();
     await type(dialog, '名前', '床屋');
-    await fireEvent.click(within(dialog).getByRole('radio', { name: '昨日' }));
+    await fireEvent.click(radio(dialog, '昨日'));
     await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
     await closedAll();
     expect(getCard('床屋')).toHaveTextContent('1日');
   });
 
-  it('「日時指定」で入力した日時になる。未来ならエラー', async () => {
+  it('日時を入力するとどちらの選択も外れ、表示が変わり、自動更新も止まる。その日時で記録する', async () => {
     const { repo } = await renderApp();
     const dialog = await openAdd();
     await type(dialog, '名前', '床屋');
-    await fireEvent.click(within(dialog).getByRole('radio', { name: '日時指定' }));
-    await type(dialog, '最後にやった日時', '2026-12-16T09:00');
-    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
-    await flush();
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('未来の日時は記録できません');
+    const input = within(dialog).getByLabelText('最後にやった日時');
+    expect(input).toHaveValue('2026-12-15T10:00');
     await type(dialog, '最後にやった日時', '2026-11-03T08:15');
+    expect(radio(dialog, '今')).not.toBeChecked();
+    expect(radio(dialog, '昨日')).not.toBeChecked();
+    expect(shown(dialog)).toHaveTextContent('11/3(火) 8:15');
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(shown(dialog)).toHaveTextContent('11/3(火) 8:15');
     await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
     await closedAll();
     expect((await repo.listItems())[0]?.history).toEqual([at(2026, 11, 3, 8, 15)]);
   });
 
-  it('既定は「今」', async () => {
+  it('入力欄を空にされても（クリアボタン）直前の日時のまま', async () => {
     await renderApp();
     const dialog = await openAdd();
-    expect(within(dialog).getByRole('radio', { name: '今' })).toBeChecked();
+    await type(dialog, '最後にやった日時', '2026-11-03T08:15');
+    await type(dialog, '最後にやった日時', '');
+    expect(shown(dialog)).toHaveTextContent('11/3(火) 8:15');
+    expect(within(dialog).getByLabelText('最後にやった日時')).toHaveValue('2026-11-03T08:15');
+  });
+
+  it.each([
+    ['mouse', 1],
+    ['touch', 0],
+  ])(
+    '%s で日時をクリックしたとき、showPicker を呼ぶ回数は %i 回（タッチは端末標準に任せる）',
+    async (pointerType, calls) => {
+      const showPicker = vi.fn();
+      Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+        configurable: true,
+        value: showPicker,
+      });
+      try {
+        await renderApp();
+        const dialog = await openAdd();
+        const input = within(dialog).getByLabelText('最後にやった日時');
+        await fireEvent.pointerDown(input, { pointerType, isPrimary: true, button: 0 });
+        await fireEvent.click(input);
+        expect(showPicker).toHaveBeenCalledTimes(calls);
+      } finally {
+        Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker');
+      }
+    },
+  );
+
+  it('showPicker がないブラウザでもクリックでエラーにならない', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    const input = within(dialog).getByLabelText('最後にやった日時');
+    await fireEvent.pointerDown(input, { pointerType: 'mouse', isPrimary: true, button: 0 });
+    await fireEvent.click(input);
+    expect(input).toBeInTheDocument();
+  });
+
+  it('F-REC-05 未来の日時を入力して追加するとエラーを表示し、追加しない', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await type(dialog, '最後にやった日時', '2026-12-16T09:00');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
+    await flush();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('未来の日時は記録できません');
+    expect(await repo.listItems()).toEqual([]);
+    await fireEvent.click(radio(dialog, '今'));
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('編集画面には出ない', async () => {
     await renderApp([barber()]);
     const dialog = await openEdit('床屋');
-    expect(within(dialog).queryByRole('radio', { name: '未記録' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: '昨日' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('last-done')).not.toBeInTheDocument();
   });
 });
 
