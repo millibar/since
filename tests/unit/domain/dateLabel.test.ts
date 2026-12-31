@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDateTime,
+  formatDateTimeShort,
   formatHeaderDate,
   formatLastDone,
   parseDateTimeLocal,
   toDateTimeLocal,
 } from '../../../src/domain/dateLabel';
 import { at } from './helpers';
+
+describe('F-EDIT-03 最後にやった日時の表記（追加シート）', () => {
+  const now = at(2026, 12, 15, 20);
+  it('同じ年 → 「12/15(火) 10:00」（時は 0 埋めしない）', () => {
+    expect(formatDateTimeShort(at(2026, 12, 15, 10), now)).toBe('12/15(火) 10:00');
+    expect(formatDateTimeShort(at(2026, 11, 3, 8, 5), now)).toBe('11/3(火) 8:05');
+  });
+  it('年が異なる → 「2025/3/4(火) 9:05」', () => {
+    expect(formatDateTimeShort(at(2025, 3, 4, 9, 5), now)).toBe('2025/3/4(火) 9:05');
+  });
+});
 
 describe('F-DATE-01 最終実施日の表記', () => {
   const now = at(2026, 12, 15, 20);
