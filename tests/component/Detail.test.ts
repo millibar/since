@@ -151,6 +151,15 @@ describe('F-DETAIL-03 履歴（カード）', () => {
     ]);
   });
 
+  it('1 分以内に続けた記録は「前回から1分未満」（「たった今」にしない）', async () => {
+    await renderApp([barber({ history: [NOW - 10_000, NOW - 40_000] })]);
+    const dialog = await openDetail('床屋');
+    const texts = recordTexts(dialog);
+    expect(texts[0]).toMatch(/前回から1分未満$/);
+    expect(texts.join(' ')).not.toContain('たった今');
+    expect(within(dialog).getByText('前回の間隔').nextElementSibling).toHaveTextContent('1分未満');
+  });
+
   it('保存・キャンセルのボタンはない', async () => {
     await renderApp([barber()]);
     const dialog = await openDetail('床屋');

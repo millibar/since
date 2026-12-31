@@ -91,8 +91,12 @@ export function elapsedLong(from: number, now: number): string {
   return `${Math.floor(months / 12)}年${restMonths > 0 ? `と${restMonths}ヶ月` : ''}${total}`;
 }
 
-/** 短い表記を 1 つの文字列にする（統計の間隔など。補足は付けない） */
+/**
+ * F-DETAIL-02/03: 短い表記を 1 つの文字列にする（統計・履歴の間隔。補足は付けない）。
+ * 間隔は「いま」ではないので、1 分未満は「たった今」でなく「1分未満」とする。
+ */
 export function formatSpan(from: number, to: number): string {
+  if (to - from < MINUTE) return '1分未満';
   const { value, unit } = elapsedShort(from, to);
   return `${value}${unit}`;
 }

@@ -152,7 +152,9 @@ describe('F-ELAPSED-07 elapsedLong（詳細画面の長い表記）', () => {
 
 describe('formatSpan（統計の間隔など、短い表記の 1 行文字列）', () => {
   it.each([
-    [0, 'たった今'],
+    [0, '1分未満'],
+    [59 * SEC, '1分未満'],
+    [MIN, '1分'],
     [5 * MIN, '5分'],
     [3 * HOUR, '3時間'],
     [35 * DAY, '35日'],
