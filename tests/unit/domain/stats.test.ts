@@ -36,6 +36,16 @@ describe('F-DETAIL-02 統計', () => {
     const s = computeStats([at(2026, 4, 11), at(2026, 1, 1)], at(2026, 4, 12));
     expect(s && formatSpan(s.previous.from, s.previous.to)).toBe('3ヶ月');
   });
+
+  it('1 分未満の間隔は「たった今」でなく「1分未満」', () => {
+    const now = at(2026, 12, 15, 10);
+    const s = computeStats([now - 30_000, now - 60_000], now);
+    expect(s).not.toBeNull();
+    if (!s) return;
+    expect(formatSpan(s.average.from, s.average.to)).toBe('1分未満');
+    expect(formatSpan(s.longest.from, s.longest.to)).toBe('1分未満');
+    expect(formatSpan(s.previous.from, s.previous.to)).toBe('1分未満');
+  });
 });
 
 describe('F-DETAIL-03 履歴の各行の前回からの間隔', () => {
