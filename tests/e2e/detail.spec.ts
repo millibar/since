@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { DAY, makeItem, NOW, openWith, storedItem } from './seed';
+import { touch } from './touch';
 
 const barber = () =>
   makeItem('a', {
@@ -38,31 +39,57 @@ async function dragHandle(page: Page, dy: number, holdMs = 0) {
 }
 
 test.describe('詳細画面', () => {
-  test('F-DETAIL-03 カードで記録 → 履歴で昨日に直すと、一覧の経過が「1日」になる', async ({
+  test('F-DETAIL-05 カードで記録 → 履歴で昨日に直すと、一覧の経過が「1日」になる', async ({
     page,
   }) => {
     await openWith(page, [barber()]);
     await page.getByRole('button', { name: '床屋を記録' }).tap();
     await expect(card(page, '床屋')).toContainText('たった今');
     const dialog = await openDetail(page, '床屋');
-    const history = dialog.getByRole('list', { name: '履歴' });
-    await history.getByRole('button').first().tap();
-    await dialog.getByLabel('記録の日時').fill('2026-12-14T10:00');
-    await dialog.getByRole('button', { name: '保存' }).tap();
-    await expect(history.getByRole('button').first()).toContainText('2026/12/14(月) 10:00');
+    const input = dialog.getByLabel('2026/12/15(火) 10:00 の日時', { exact: true });
+    await input.fill('2026-12-14T10:00');
+    await input.blur();
+    await expect(page.getByRole('status')).toContainText('記録の日時を変更しました');
+    await expect(dialog.getByTestId('record').first()).toContainText('2026/12/14(月) 10:00');
     await dialog.getByRole('button', { name: '閉じる' }).tap();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(card(page, '床屋')).toContainText('1日');
     await expect(card(page, '床屋')).toContainText('昨日 10:00');
   });
 
-  test('F-DETAIL-03 履歴を削除 → 取り消しで元に戻り、再読み込み後も残る', async ({ page }) => {
+  test('F-DETAIL-05 履歴の日時を変更すると並べ直され、取り消すと元に戻る', async ({ page }) => {
+    await openWith(page, [barber()]);
+    const dialog = await openDetail(page, '床屋');
+    const records = dialog.getByTestId('record');
+    const input = dialog.getByLabel('2026/11/22(日) 10:00 の日時', { exact: true });
+    await input.fill('2026-08-01T09:00');
+    await input.blur();
+    await expect(records.last()).toContainText('2026/8/1(土) 9:00');
+    await expect(records.first()).toContainText('2026/10/16(金) 10:00');
+    await expect.poll(async () => (await storedItem(page, 'a'))?.history[0]).toBe(NOW - 60 * DAY);
+    await page.getByRole('button', { name: '取り消す' }).tap();
+    await expect(records.first()).toContainText('2026/11/22(日) 10:00');
+    await expect.poll(async () => (await storedItem(page, 'a'))?.history[0]).toBe(NOW - 23 * DAY);
+  });
+
+  test('F-DETAIL-06 履歴のカードを左スワイプ → 削除 → 取り消しで元に戻り、再読み込み後も残る', async ({
+    page,
+  }) => {
     await openWith(page, [barber()]);
     const dialog = await openDetail(page, '床屋');
     const history = dialog.getByRole('list', { name: '履歴' });
     await expect(history.getByRole('listitem')).toHaveCount(3);
-    await history.getByRole('button').first().tap();
-    await dialog.getByRole('button', { name: '削除' }).tap();
+    const row = history.getByRole('listitem').first();
+    const box = await row.boundingBox();
+    if (!box) throw new Error('履歴のカードが見つかりません');
+    const t = await touch(page);
+    const y = box.y + box.height / 2;
+    await t.down(box.x + box.width - 40, y);
+    await t.move(box.x + box.width - 190, y, { steps: 10, durationMs: 250 });
+    await t.up();
+    const del = dialog.getByRole('button', { name: '2026/11/22(日) 10:00 の記録を削除' });
+    await expect(del).toBeInViewport();
+    await del.tap();
     await expect(history.getByRole('listitem')).toHaveCount(2);
     await page.getByRole('button', { name: '取り消す' }).tap();
     await expect(history.getByRole('listitem')).toHaveCount(3);
@@ -98,8 +125,7 @@ test.describe('詳細画面', () => {
 
   test('N-03 詳細シートを開いた状態で axe の重大な違反がない', async ({ page }) => {
     await openWith(page, [barber()]);
-    const dialog = await openDetail(page, '床屋');
-    await dialog.getByRole('list', { name: '履歴' }).getByRole('button').first().tap();
+    await openDetail(page, '床屋');
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter((v) =>
       ['serious', 'critical'].includes(v.impact ?? ''),
