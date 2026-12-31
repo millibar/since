@@ -221,6 +221,39 @@ describe('F-EDIT-03 最後にやった日時（追加時のみ）', () => {
     expect(within(dialog).getByLabelText('最後にやった日時')).toHaveValue('2026-11-03T08:15');
   });
 
+  it.each([
+    ['mouse', 1],
+    ['touch', 0],
+  ])(
+    '%s で日時をクリックしたとき、showPicker を呼ぶ回数は %i 回（タッチは端末標準に任せる）',
+    async (pointerType, calls) => {
+      const showPicker = vi.fn();
+      Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+        configurable: true,
+        value: showPicker,
+      });
+      try {
+        await renderApp();
+        const dialog = await openAdd();
+        const input = within(dialog).getByLabelText('最後にやった日時');
+        await fireEvent.pointerDown(input, { pointerType, isPrimary: true, button: 0 });
+        await fireEvent.click(input);
+        expect(showPicker).toHaveBeenCalledTimes(calls);
+      } finally {
+        Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker');
+      }
+    },
+  );
+
+  it('showPicker がないブラウザでもクリックでエラーにならない', async () => {
+    await renderApp();
+    const dialog = await openAdd();
+    const input = within(dialog).getByLabelText('最後にやった日時');
+    await fireEvent.pointerDown(input, { pointerType: 'mouse', isPrimary: true, button: 0 });
+    await fireEvent.click(input);
+    expect(input).toBeInTheDocument();
+  });
+
   it('F-REC-05 未来の日時を入力して追加するとエラーを表示し、追加しない', async () => {
     const { repo } = await renderApp();
     const dialog = await openAdd();

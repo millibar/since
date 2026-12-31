@@ -90,6 +90,29 @@ test.describe('項目の追加・編集・削除', () => {
       .toEqual([new Date('2026-12-01T09:30:00+09:00').getTime()]);
   });
 
+  test('F-EDIT-03 パソコン（マウス）で日時をクリックするとピッカーを開く', async ({ page }) => {
+    await openWith(page, []);
+    await page.getByRole('button', { name: '項目を追加' }).tap();
+    const dialog = page.getByRole('dialog', { name: '項目を追加' });
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    // ネイティブのピッカーは画面に描かれないので、showPicker の呼び出しを数える
+    await page.evaluate(() => {
+      const w = window as unknown as { pickerCalls: number };
+      w.pickerCalls = 0;
+      HTMLInputElement.prototype.showPicker = () => {
+        w.pickerCalls++;
+      };
+    });
+    const shown = dialog.getByTestId('last-done');
+    await shown.scrollIntoViewIfNeeded();
+    const box = await shown.boundingBox();
+    if (!box) throw new Error('日時の表示が見つかりません');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { pickerCalls: number }).pickerCalls))
+      .toBe(1);
+  });
+
   test('N-03 追加シートで axe の重大な違反がなく、選択肢のタップ領域が 44px 以上', async ({
     page,
   }) => {

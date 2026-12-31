@@ -94,6 +94,20 @@ function inputTime(e: Event & { currentTarget: HTMLInputElement }) {
   timeError = '';
 }
 
+/**
+ * パソコンのブラウザは日時入力欄のアイコンを押さないとピッカーが開かないので、
+ * マウスでクリックしたときは showPicker() で開く。タッチは端末標準（タップで開く）に任せる
+ */
+let lastPointerType = '';
+function openPicker(e: MouseEvent & { currentTarget: HTMLInputElement }) {
+  if (lastPointerType === 'touch') return;
+  try {
+    e.currentTarget.showPicker?.();
+  } catch {
+    // 対応していない・ユーザー操作として扱われない場合は何もしない
+  }
+}
+
 function lastDone(at: number): { ok: true; history: number[] } | { ok: false; error: string } {
   if (lastKind === 'now') return { ok: true, history: [at] };
   const result = validateRecordTime(picked, at);
@@ -211,6 +225,8 @@ function submit(e: SubmitEvent) {
           aria-label="最後にやった日時"
           value={toDateTimeLocal(lastTime)}
           oninput={inputTime}
+          onpointerdown={(e) => (lastPointerType = e.pointerType)}
+          onclick={openPicker}
         >
       </div>
       {#if timeError}
