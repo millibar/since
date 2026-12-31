@@ -261,11 +261,21 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
       }
     },
 
-    /** F-EDIT-02: 名前・アイコン・色・メモを更新する */
-    async updateItem(id: string, patch: Pick<Item, 'name' | 'icon' | 'color' | 'memo'>) {
+    /**
+     * F-EDIT-02/07: 名前・アイコン・色・メモを更新する（取り消し可）。
+     * 変更がなければ保存もトーストもしない。note（F-EDIT-05: 元に戻した欄の知らせ）はトーストに添える
+     */
+    async updateItem(id: string, patch: Pick<Item, 'name' | 'icon' | 'color' | 'memo'>, note = '') {
       const before = find(id);
       if (!before) return;
-      await saveItem(before, { ...before, ...patch });
+      const after = { ...before, ...patch };
+      const keys = ['name', 'icon', 'color', 'memo'] as const;
+      if (keys.every((k) => before[k] === after[k])) {
+        if (note) showToast(note);
+        return;
+      }
+      const message = `「${after.name}」を変更しました${note ? `（${note}）` : ''}`;
+      await saveItem(before, after, message);
     },
 
     /** F-EDIT-06: 項目を削除する（取り消し可） */

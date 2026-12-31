@@ -30,7 +30,7 @@ test.describe('項目の追加・編集・削除', () => {
     await expect(card(page, '電池交換')).toContainText('1日');
     await expect(card(page, '電池交換').locator('[data-icon="battery"]')).toBeVisible();
 
-    // 編集（詳細 → 編集 → 保存 → 詳細に戻る）
+    // 編集（詳細 → 編集 → 完了 → 詳細に戻る）
     await page.locator('.name', { hasText: '電池交換' }).tap();
     await page
       .getByRole('dialog', { name: '電池交換' })
@@ -38,7 +38,7 @@ test.describe('項目の追加・編集・削除', () => {
       .tap();
     const edit = page.getByRole('dialog', { name: '項目を編集' });
     await edit.getByLabel('名前').fill('リモコンの電池');
-    await edit.getByRole('button', { name: '保存' }).tap();
+    await edit.getByRole('button', { name: '完了' }).tap();
     await expect(page.getByRole('dialog', { name: 'リモコンの電池' })).toBeVisible();
     await page
       .getByRole('dialog', { name: 'リモコンの電池' })
@@ -56,13 +56,49 @@ test.describe('項目の追加・編集・削除', () => {
       .getByRole('button', { name: 'この項目を削除' })
       .tap();
     await expect(card(page, 'リモコンの電池')).toHaveCount(0);
-    await page.getByRole('button', { name: '取り消す' }).tap();
+    // 直前の「変更しました」トーストが消えきる前に重なることがあるので、削除のトーストのボタンを押す
+    await page
+      .locator('.toast', { hasText: '削除しました' })
+      .getByRole('button', { name: '取り消す' })
+      .tap();
     await expect(card(page, 'リモコンの電池')).toContainText('1日');
     await expect
       .poll(async () => (await stored(page)).items.map((i) => i.name))
       .toContain('リモコンの電池');
     await page.reload();
     await expect(card(page, 'リモコンの電池')).toBeVisible();
+  });
+
+  test('F-EDIT-07 名前を変えて下スワイプで閉じると反映し、取り消すと元に戻る', async ({ page }) => {
+    await openWith(page, [makeItem('a', { name: '床屋', history: [NOW - 3 * DAY] })]);
+    await page.locator('.name', { hasText: '床屋' }).tap();
+    await page.getByRole('dialog', { name: '床屋' }).getByRole('button', { name: '編集' }).tap();
+    const edit = page.getByRole('dialog', { name: '項目を編集' });
+    await expect(edit.getByRole('button', { name: '保存' })).toHaveCount(0);
+    await edit.getByLabel('名前').fill('ヘアカット');
+    await edit.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+
+    // つまみを下へスワイプして閉じる
+    const box = await page.getByTestId('sheet-handle').boundingBox();
+    if (!box) throw new Error('つまみが見つかりません');
+    const x = box.x + box.width / 2;
+    const y = box.y + 10;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 400, { steps: 8 });
+    await page.mouse.up();
+
+    await expect(page.getByRole('dialog', { name: 'ヘアカット' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('「ヘアカット」を変更しました');
+    await expect
+      .poll(async () => (await stored(page)).items.map((i) => i.name))
+      .toEqual(['ヘアカット']);
+
+    await page.getByRole('button', { name: '取り消す' }).tap();
+    await expect(page.getByRole('dialog', { name: '床屋' })).toBeVisible();
+    await expect.poll(async () => (await stored(page)).items.map((i) => i.name)).toEqual(['床屋']);
+    await page.reload();
+    await expect(card(page, '床屋')).toBeVisible();
   });
 
   test('F-EDIT-03 追加時、日時の表示をタップして日時を入れ、その日時で追加できる', async ({
