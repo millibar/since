@@ -12,7 +12,7 @@ import {
   resolveColor,
   resolveIcon,
 } from '../../domain/catalog';
-import { parseDateTimeLocal, toDateTimeLocal } from '../../domain/dateLabel';
+import { formatDateTimeShort, parseDateTimeLocal, toDateTimeLocal } from '../../domain/dateLabel';
 import type { Preset } from '../../domain/presets';
 import { validateRecordTime, yesterdayAt } from '../../domain/recordTime';
 import type { Item } from '../../domain/types';
@@ -20,13 +20,14 @@ import { validateMemo, validateName } from '../../domain/validate';
 import IconBadge from '../components/IconBadge.svelte';
 import Icon from '../icons/Icon.svelte';
 
-type LastKind = 'now' | 'yesterday' | 'custom' | 'none';
+type LastKind = 'now' | 'yesterday' | 'custom';
 type Fields = Pick<Item, 'name' | 'icon' | 'color' | 'memo'>;
 
 let {
   mode,
   initial,
   getNow = () => Date.now(),
+  now: clockNow,
   canMoveUp = false,
   canMoveDown = false,
   onAdd,
@@ -38,6 +39,8 @@ let {
   /** 編集する項目、またはプリセット */
   initial?: Fields | Preset;
   getNow?: () => number;
+  /** F-EDIT-03: 表示用の現在時刻（一覧と同じ時計で更新される）。省略時は開いたときの時刻 */
+  now?: number;
   onAdd?: (draft: ItemDraft) => void;
   onSave?: (fields: Fields) => void;
   onDelete?: () => void;
@@ -56,9 +59,14 @@ let icon = $state<IconId>(initial ? resolveIcon(initial.icon) : DEFAULT_ICON);
 let color = $state<ColorId>(initial ? resolveColor(initial.color) : DEFAULT_COLOR);
 // svelte-ignore state_referenced_locally
 let memo = $state(initial && 'memo' in initial ? initial.memo : '');
+// F-EDIT-03: 最後にやった日時。「今」の間は時計に合わせて表示を更新し、それ以外は picked を使う
 let lastKind = $state<LastKind>('now');
 // svelte-ignore state_referenced_locally
-let lastValue = $state(toDateTimeLocal(getNow()));
+let picked = $state(getNow());
+// svelte-ignore state_referenced_locally
+const openedAt = getNow();
+const now = $derived(clockNow ?? openedAt);
+const lastTime = $derived(lastKind === 'now' ? Math.max(now, openedAt) : picked);
 
 let nameError = $state('');
 let memoError = $state('');
@@ -67,23 +75,29 @@ let timeError = $state('');
 const LAST_OPTIONS: { kind: LastKind; label: string }[] = [
   { kind: 'now', label: '今' },
   { kind: 'yesterday', label: '昨日' },
-  { kind: 'custom', label: '日時指定' },
-  { kind: 'none', label: '未記録' },
 ];
 
-function lastDone(now: number): { ok: true; history: number[] } | { ok: false; error: string } {
-  switch (lastKind) {
-    case 'none':
-      return { ok: true, history: [] };
-    case 'now':
-      return { ok: true, history: [now] };
-    case 'yesterday':
-      return { ok: true, history: [yesterdayAt(now)] };
-    case 'custom': {
-      const result = validateRecordTime(parseDateTimeLocal(lastValue), now);
-      return result.ok ? { ok: true, history: [result.value] } : result;
-    }
+function pickKind(kind: LastKind) {
+  timeError = '';
+  if (kind === 'yesterday') picked = yesterdayAt(getNow());
+}
+
+/** 日時を入力したら、どちらの選択も外して自動更新を止める。空（クリア）なら直前の日時に戻す */
+function inputTime(e: Event & { currentTarget: HTMLInputElement }) {
+  const t = parseDateTimeLocal(e.currentTarget.value);
+  if (Number.isNaN(t)) {
+    e.currentTarget.value = toDateTimeLocal(lastTime);
+    return;
   }
+  picked = t;
+  lastKind = 'custom';
+  timeError = '';
+}
+
+function lastDone(at: number): { ok: true; history: number[] } | { ok: false; error: string } {
+  if (lastKind === 'now') return { ok: true, history: [at] };
+  const result = validateRecordTime(picked, at);
+  return result.ok ? { ok: true, history: [result.value] } : result;
 }
 
 function submit(e: SubmitEvent) {
@@ -182,18 +196,23 @@ function submit(e: SubmitEvent) {
               name="last"
               value={o.kind}
               bind:group={lastKind}
-              onchange={() => (timeError = '')}
+              onchange={() => pickKind(o.kind)}
             >
             <span>{o.label}</span>
           </label>
         {/each}
       </div>
-      {#if lastKind === 'custom'}
-        <label class="field">
-          <span class="field-label">最後にやった日時</span>
-          <input type="datetime-local" bind:value={lastValue} oninput={() => (timeError = '')}>
-        </label>
-      {/if}
+      <!-- 日時はアプリの表記で見せ、その上に透明な日時入力欄を重ねる（タップでカレンダー・時刻の入力が開く） -->
+      <div class="when" data-testid="last-done">
+        <Icon id="calendar" size={20} />
+        <span class="when-text" aria-hidden="true">{formatDateTimeShort(lastTime, now)}</span>
+        <input
+          type="datetime-local"
+          aria-label="最後にやった日時"
+          value={toDateTimeLocal(lastTime)}
+          oninput={inputTime}
+        >
+      </div>
       {#if timeError}
         <p class="error" role="alert">{timeError}</p>
       {/if}
@@ -248,7 +267,6 @@ function submit(e: SubmitEvent) {
   color: var(--text-2);
 }
 input[type="text"],
-input[type="datetime-local"],
 textarea {
   min-height: 44px;
   padding: 10px 12px;
@@ -349,9 +367,43 @@ input[type="radio"] {
   outline-offset: 1px;
 }
 
+.when {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--cell);
+  color: var(--c);
+}
+.when-text {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* 透明な入力欄を全面に重ねる（タップでネイティブの日時入力が開く） */
+.when input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.when:has(input:focus-visible) {
+  outline: 3px solid var(--c);
+  outline-offset: 2px;
+}
 .segments {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
