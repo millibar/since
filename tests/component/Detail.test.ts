@@ -27,6 +27,55 @@ async function openDetail(name: string) {
   return screen.getByRole('dialog', { name });
 }
 
+const pointer = { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0 };
+const X = 300;
+const Y = 400;
+
+/** 履歴のカードの文字（日時と間隔） */
+function recordTexts(dialog: HTMLElement): string[] {
+  return [...dialog.querySelectorAll('[data-testid="record"]')].map(
+    (el) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+  );
+}
+
+/** 履歴のカードの日時入力（読み上げ名「2026/12/10(木) 10:00 の日時」） */
+const dateInput = (dialog: HTMLElement, label: string) =>
+  within(dialog).getByLabelText(`${label} の日時`) as HTMLInputElement;
+
+const deleteButton = (dialog: HTMLElement, label: string) =>
+  within(dialog).getByRole('button', { name: `${label} の記録を削除`, hidden: true });
+
+function recordItem(dialog: HTMLElement, label: string): HTMLElement {
+  const li = dateInput(dialog, label).closest('li');
+  if (!li) throw new Error(`履歴のカードが見つかりません: ${label}`);
+  return li;
+}
+
+const isOpen = (dialog: HTMLElement, label: string) =>
+  recordItem(dialog, label).querySelector('.swipe-row')?.classList.contains('is-open') ?? false;
+
+/** 日時を入れてフォーカスを外す（ピッカーを閉じた） */
+async function editDate(input: HTMLInputElement, value: string) {
+  input.focus();
+  await fireEvent.input(input, { target: { value } });
+  await fireEvent.change(input);
+  await fireEvent.blur(input);
+  await flush();
+}
+
+/** カードを dx だけ横に、ゆっくり動かして離す */
+async function swipe(el: HTMLElement, dx: number) {
+  await fireEvent.pointerDown(el, { ...pointer, clientX: X, clientY: Y });
+  for (let i = 1; i <= 5; i++) {
+    await vi.advanceTimersByTimeAsync(40);
+    await fireEvent.pointerMove(window, { ...pointer, clientX: X + (dx * i) / 5, clientY: Y });
+  }
+  await vi.advanceTimersByTimeAsync(40);
+  await fireEvent.pointerMove(window, { ...pointer, clientX: X + dx, clientY: Y });
+  await fireEvent.pointerUp(window, { ...pointer, clientX: X + dx, clientY: Y });
+  await vi.advanceTimersByTimeAsync(500);
+}
+
 /** シートが閉じきるのを待つ（退場アニメーション） */
 async function waitClosed() {
   await vi.advanceTimersByTimeAsync(1_000);
@@ -79,7 +128,7 @@ describe('F-DETAIL-02 統計', () => {
   });
 });
 
-describe('F-DETAIL-03 履歴', () => {
+describe('F-DETAIL-03 履歴（カード）', () => {
   it('詳細には記録ボタン（「今やった」・日時を指定して記録）を置かない', async () => {
     await renderApp([barber()]);
     const dialog = await openDetail('床屋');
@@ -90,31 +139,76 @@ describe('F-DETAIL-03 履歴', () => {
     expect(within(dialog).queryByLabelText('記録する日時')).not.toBeInTheDocument();
   });
 
-  it('新しい順に、前回からの間隔付きで表示する', async () => {
+  it('記録ごとのカードで新しい順に、前回からの間隔付きで表示する', async () => {
     await renderApp([barber()]);
-    const list = within(await openDetail('床屋')).getByRole('list', { name: '履歴' });
-    const rows = within(list).getAllByRole('listitem');
-    expect(rows.map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+    const dialog = await openDetail('床屋');
+    const list = within(dialog).getByRole('list', { name: '履歴' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(recordTexts(dialog)).toEqual([
       '2026/12/10(木) 10:00 前回から30日',
       '2026/11/10(火) 10:00 前回から40日',
       '2026/10/1(木) 10:00',
     ]);
   });
 
-  it('行をタップして日時を修正すると、保存され新しい順に並び直す', async () => {
+  it('保存・キャンセルのボタンはない', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    expect(within(dialog).queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'キャンセル' })).not.toBeInTheDocument();
+  });
+});
+
+describe('F-DETAIL-05 履歴の日時をピッカーで変更（閉じたら反映・取り消し可）', () => {
+  it('日時を入れてフォーカスを外すと保存され、並べ直され、トーストで取り消せる', async () => {
     const { repo } = await renderApp([barber()]);
     const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/12\/10/ }));
-    const input = within(dialog).getByLabelText('記録の日時');
+    const input = dateInput(dialog, '2026/12/10(木) 10:00');
     expect(input).toHaveValue('2026-12-10T10:00');
-    await fireEvent.input(input, { target: { value: '2026-09-01T08:30' } });
-    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-    await flush();
+    await editDate(input, '2026-09-01T08:30');
     expect((await repo.getItem('a'))?.history).toEqual([
       at(2026, 11, 10, 10),
       at(2026, 10, 1, 10),
       at(2026, 9, 1, 8, 30),
     ]);
+    expect(recordTexts(dialog)[2]).toBe('2026/9/1(火) 8:30');
+    expect(screen.getByRole('status')).toHaveTextContent('記録の日時を変更しました');
+    await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
+    await flush();
+    expect((await repo.getItem('a'))?.history).toEqual(barber().history);
+  });
+
+  it('フォーカスを外すまでは保存しない（表示は入力中の日時）', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    const input = dateInput(dialog, '2026/12/10(木) 10:00');
+    input.focus();
+    await fireEvent.input(input, { target: { value: '2026-12-12T07:00' } });
+    await flush();
+    expect(recordTexts(dialog)[0]).toContain('2026/12/12(土) 7:00');
+    expect((await repo.getItem('a'))?.history[0]).toBe(at(2026, 12, 10, 10));
+    expect(screen.getByRole('status')).not.toHaveTextContent('記録の日時を変更しました');
+  });
+
+  it('入力中にシートを閉じても反映する', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    const input = dateInput(dialog, '2026/12/10(木) 10:00');
+    input.focus();
+    await fireEvent.input(input, { target: { value: '2026-12-12T07:00' } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    await waitClosed();
+    expect((await repo.getItem('a'))?.history[0]).toBe(at(2026, 12, 12, 7));
+  });
+
+  it('同じ日時のままフォーカスを外しても保存・トーストしない', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    const input = dateInput(dialog, '2026/12/10(木) 10:00');
+    input.focus();
+    await fireEvent.blur(input);
+    await flush();
+    expect(screen.getByRole('status')).not.toHaveTextContent('記録の日時を変更しました');
   });
 
   it('カードで記録した最新の記録を昨日に直すと、最終実施日と一覧の経過も変わる', async () => {
@@ -122,12 +216,7 @@ describe('F-DETAIL-03 履歴', () => {
     await fireEvent.click(screen.getByRole('button', { name: '床屋を記録' }));
     await flush();
     const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/12\/15/ }));
-    await fireEvent.input(within(dialog).getByLabelText('記録の日時'), {
-      target: { value: '2026-12-14T10:00' },
-    });
-    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-    await flush();
+    await editDate(dateInput(dialog, '2026/12/15(火) 10:00'), '2026-12-14T10:00');
     expect((await repo.getItem('a'))?.history.slice(0, 2)).toEqual([
       at(2026, 12, 14, 10),
       at(2026, 12, 10, 10),
@@ -136,30 +225,108 @@ describe('F-DETAIL-03 履歴', () => {
     expect(getCard('床屋')).toHaveTextContent('1日');
   });
 
-  it('F-REC-05 未来の日時への修正は拒否してエラーを表示する', async () => {
+  it('F-REC-05 未来の日時は元に戻してトーストで知らせ、保存しない', async () => {
     const { repo } = await renderApp([barber()]);
     const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/12\/10/ }));
-    await fireEvent.input(within(dialog).getByLabelText('記録の日時'), {
-      target: { value: '2026-12-16T10:00' },
-    });
-    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-    await flush();
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('未来の日時は記録できません');
+    const input = dateInput(dialog, '2026/12/10(木) 10:00');
+    expect(input).toHaveAttribute('max', '2026-12-15T10:00');
+    await editDate(input, '2026-12-16T10:00');
+    expect(screen.getByRole('status')).toHaveTextContent('未来の日時は記録できません');
     expect((await repo.getItem('a'))?.history[0]).toBe(at(2026, 12, 10, 10));
+    expect(recordTexts(dialog)[0]).toContain('2026/12/10(木) 10:00');
+    expect(dateInput(dialog, '2026/12/10(木) 10:00')).toHaveValue('2026-12-10T10:00');
   });
 
-  it('削除するとトーストで取り消せる', async () => {
+  it.each([
+    ['mouse', 1],
+    ['touch', 0],
+  ])('%s でカードをクリックしたとき showPicker を呼ぶ回数は %i 回', async (pointerType, calls) => {
+    const showPicker = vi.fn();
+    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+      configurable: true,
+      value: showPicker,
+    });
+    try {
+      await renderApp([barber()]);
+      const dialog = await openDetail('床屋');
+      const input = dateInput(dialog, '2026/12/10(木) 10:00');
+      await fireEvent.pointerDown(input, { ...pointer, pointerType, clientX: X, clientY: Y });
+      await fireEvent.pointerUp(window, { ...pointer, pointerType, clientX: X, clientY: Y });
+      await fireEvent.click(input);
+      expect(showPicker).toHaveBeenCalledTimes(calls);
+    } finally {
+      Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker');
+    }
+  });
+});
+
+describe('F-DETAIL-06 履歴のカードを左スワイプで削除', () => {
+  it('左スワイプで開き、削除するとトーストで取り消せる', async () => {
     const { repo } = await renderApp([barber()]);
     const dialog = await openDetail('床屋');
-    await fireEvent.click(within(dialog).getByRole('button', { name: /2026\/11\/10/ }));
-    await fireEvent.click(within(dialog).getByRole('button', { name: '削除' }));
+    expect(isOpen(dialog, '2026/11/10(火) 10:00')).toBe(false);
+    await swipe(recordItem(dialog, '2026/11/10(火) 10:00'), -120);
+    expect(isOpen(dialog, '2026/11/10(火) 10:00')).toBe(true);
+    await fireEvent.click(deleteButton(dialog, '2026/11/10(火) 10:00'));
     await flush();
     expect((await repo.getItem('a'))?.history).toHaveLength(2);
     expect(screen.getByRole('status')).toHaveTextContent('記録を削除しました');
     await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
     await flush();
     expect((await repo.getItem('a'))?.history).toEqual(barber().history);
+  });
+
+  it('同時に開けるのは 1 枚だけ', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    await swipe(recordItem(dialog, '2026/12/10(木) 10:00'), -120);
+    await swipe(recordItem(dialog, '2026/10/1(木) 10:00'), -120);
+    expect(isOpen(dialog, '2026/12/10(木) 10:00')).toBe(false);
+    expect(isOpen(dialog, '2026/10/1(木) 10:00')).toBe(true);
+  });
+
+  it('シートのスクロールで閉じる', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    await swipe(recordItem(dialog, '2026/12/10(木) 10:00'), -120);
+    await fireEvent.scroll(dialog.querySelector('.content') as HTMLElement);
+    expect(isOpen(dialog, '2026/12/10(木) 10:00')).toBe(false);
+  });
+
+  it('スワイプした指を離したあとの click でピッカーを開かない', async () => {
+    const showPicker = vi.fn();
+    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+      configurable: true,
+      value: showPicker,
+    });
+    try {
+      await renderApp([barber()]);
+      const dialog = await openDetail('床屋');
+      const input = dateInput(dialog, '2026/12/10(木) 10:00');
+      const mouse = { ...pointer, pointerType: 'mouse' };
+      await fireEvent.pointerDown(input, { ...mouse, clientX: X, clientY: Y });
+      await vi.advanceTimersByTimeAsync(40);
+      await fireEvent.pointerMove(window, { ...mouse, clientX: X - 120, clientY: Y });
+      await fireEvent.pointerUp(window, { ...mouse, clientX: X - 120, clientY: Y });
+      await fireEvent.click(input);
+      expect(showPicker).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker');
+    }
+  });
+
+  it('削除ボタンはキーボードで選べ、フォーカスが移るとそのカードが開く', async () => {
+    await renderApp([barber()]);
+    const dialog = await openDetail('床屋');
+    const button = deleteButton(dialog, '2026/11/10(火) 10:00');
+    expect((button as HTMLElement & { inert: boolean }).inert).toBe(false);
+    expect(button).not.toHaveAttribute('tabindex', '-1');
+    button.focus();
+    await flush();
+    expect(isOpen(dialog, '2026/11/10(火) 10:00')).toBe(true);
+    dateInput(dialog, '2026/10/1(木) 10:00').focus();
+    await flush();
+    expect(isOpen(dialog, '2026/11/10(火) 10:00')).toBe(false);
   });
 });
 

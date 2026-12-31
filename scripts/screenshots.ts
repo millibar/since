@@ -22,6 +22,7 @@ async function shot(
     edit?: boolean;
     drag?: boolean;
     swipe?: boolean;
+    historySwipe?: boolean;
     settings?: boolean;
     ios?: boolean;
     scroll?: number;
@@ -106,6 +107,26 @@ async function shot(
     if (opts.scroll) {
       await dialog.locator('.content').evaluate((el, y) => el.scrollTo(0, y), opts.scroll);
     }
+    if (opts.historySwipe) {
+      // 履歴の 2 枚目を左へスワイプして削除ボタンを出したところ
+      const cdp = await context.newCDPSession(page);
+      const row = dialog.getByRole('list', { name: '履歴' }).getByRole('listitem').nth(1);
+      const box = await row.boundingBox();
+      if (!box) throw new Error('履歴がありません');
+      const y = box.y + box.height / 2;
+      const touchAt = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+        });
+      await touchAt('touchStart', box.x + box.width - 40);
+      for (let i = 1; i <= 10; i++) {
+        await touchAt('touchMove', box.x + box.width - 40 - 15 * i);
+        await page.waitForTimeout(20);
+      }
+      await touchAt('touchEnd', box.x + box.width - 190);
+      await page.waitForTimeout(500);
+    }
   } else if (opts.scroll) {
     await page.evaluate((y) => window.scrollTo(0, y), opts.scroll);
     await page.waitForTimeout(100);
@@ -121,6 +142,14 @@ await shot('empty', {});
 await shot('detail-light', { demo: true, detail: true });
 await shot('detail-light-scrolled', { demo: true, detail: true, scroll: 600 });
 await shot('detail-dark', { demo: true, detail: true, dark: true });
+await shot('detail-history-swipe', { demo: true, detail: true, scroll: 600, historySwipe: true });
+await shot('detail-history-swipe-dark', {
+  demo: true,
+  detail: true,
+  dark: true,
+  scroll: 600,
+  historySwipe: true,
+});
 await shot('drag-light', { demo: true, drag: true });
 await shot('drag-dark', { demo: true, drag: true, dark: true });
 await shot('swipe-light', { demo: true, swipe: true });

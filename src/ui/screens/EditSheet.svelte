@@ -19,6 +19,7 @@ import type { Item } from '../../domain/types';
 import { validateMemo, validateName } from '../../domain/validate';
 import IconBadge from '../components/IconBadge.svelte';
 import Icon from '../icons/Icon.svelte';
+import { showPickerOnClick } from '../picker';
 
 type LastKind = 'now' | 'yesterday' | 'custom';
 type Fields = Pick<Item, 'name' | 'icon' | 'color' | 'memo'>;
@@ -94,18 +95,9 @@ function inputTime(e: Event & { currentTarget: HTMLInputElement }) {
   timeError = '';
 }
 
-/**
- * パソコンのブラウザは日時入力欄のアイコンを押さないとピッカーが開かないので、
- * マウスでクリックしたときは showPicker() で開く。タッチは端末標準（タップで開く）に任せる
- */
 let lastPointerType = '';
 function openPicker(e: MouseEvent & { currentTarget: HTMLInputElement }) {
-  if (lastPointerType === 'touch') return;
-  try {
-    e.currentTarget.showPicker?.();
-  } catch {
-    // 対応していない・ユーザー操作として扱われない場合は何もしない
-  }
+  showPickerOnClick(e.currentTarget, lastPointerType);
 }
 
 function lastDone(at: number): { ok: true; history: number[] } | { ok: false; error: string } {
