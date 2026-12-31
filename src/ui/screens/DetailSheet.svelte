@@ -173,28 +173,31 @@ $effect(() => () => {
 
   <div class="hero">
     {#if elapsed && last !== undefined}
-      <p class="elapsed" data-testid="elapsed">
-        <span class="value" class:text={elapsed.unit === ''}
-          >{elapsed.value}</span
-        >{#if elapsed.unit}
-          <span class="unit">{elapsed.unit}</span>
-        {/if}{#if elapsed.sub}
-          <span class="sub">{elapsed.sub}</span>
-        {/if}
-      </p>
+      <!-- 経過と最終実施日は 1 行に並べる（入りきらなければ最終実施日を次の行へ） -->
+      <div class="hero-row">
+        <p class="elapsed" data-testid="elapsed">
+          <span class="value" class:text={elapsed.unit === ''}
+            >{elapsed.value}</span
+          >{#if elapsed.unit}
+            <span class="unit">{elapsed.unit}</span>
+          {/if}{#if elapsed.sub}
+            <span class="sub">{elapsed.sub}</span>
+          {/if}
+        </p>
+        <p class="last">最終実施 {formatDateTime(last)}</p>
+      </div>
       {#if long !== `${elapsed.value}${elapsed.unit}`}
         <p class="long">{long}</p>
       {/if}
-      <p class="last">最終実施 {formatDateTime(last)}</p>
     {:else}
       <p class="elapsed none" data-testid="elapsed">未記録</p>
     {/if}
   </div>
 
   {#if stats}
-    <section class="card" aria-labelledby="stats-title">
+    <section class="group" aria-labelledby="stats-title">
       {@render section('統計', 'stats-title')}
-      <dl class="stats">
+      <dl class="card stats">
         <div>
           <dt>記録回数</dt>
           <dd>{stats.count}回</dd>
@@ -219,7 +222,7 @@ $effect(() => () => {
   {/if}
 
   {#if rows.length > 0}
-    <section class="history" aria-labelledby="history-title">
+    <section class="group history" aria-labelledby="history-title">
       {@render section('履歴', 'history-title')}
       <ul aria-label="履歴" bind:this={historyEl}>
         {#each rows as row (row.key)}
@@ -315,19 +318,30 @@ $effect(() => () => {
   font-size: 15px;
   font-weight: 600;
 }
+.hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
 .last {
-  margin-top: 2px;
   font-size: 13px;
   color: var(--text-2);
 }
 
-.card {
+/* 見出しは枠の外に置く（統計・履歴） */
+.group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+.card {
   padding: 14px;
   border-radius: 16px;
   background: var(--cell);
+}
+.group .section-title {
+  padding: 0 4px;
 }
 .section-title {
   margin: 0;
@@ -363,14 +377,6 @@ $effect(() => () => {
   color: var(--c);
 }
 
-.history {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.history .section-title {
-  padding: 0 4px;
-}
 .history ul {
   display: flex;
   flex-direction: column;
