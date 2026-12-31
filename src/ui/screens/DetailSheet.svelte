@@ -340,11 +340,9 @@ $effect(() => () => {
   border-radius: 16px;
   background: var(--cell);
 }
-.group .section-title {
-  padding: 0 4px;
-}
 .section-title {
   margin: 0;
+  padding: 0 4px;
   font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
