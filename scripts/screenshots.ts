@@ -160,6 +160,7 @@ await shot('settings-dark', { demo: true, settings: true, dark: true });
 await shot('add-light', { demo: true, add: true });
 await shot('add-light-scrolled', { demo: true, add: true, scroll: 400 });
 await shot('add-dark', { demo: true, add: true, dark: true, scroll: 400 });
+await shot('edit-light', { demo: true, edit: true });
 await shot('edit-light-scrolled', { demo: true, edit: true, scroll: 2000 });
 await shot('edit-dark-scrolled', { demo: true, edit: true, dark: true, scroll: 2000 });
 await browser.close();

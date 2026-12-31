@@ -87,36 +87,13 @@ describe('F-EDIT-02 入力（アイコン・色・名前・メモ）', () => {
     expect(getCard('電池交換').querySelector('[data-icon="battery"]')).not.toBeNull();
   });
 
-  it('編集では既存の値が入った状態で開き、保存すると詳細に戻る', async () => {
-    const { repo } = await renderApp([barber()]);
+  it('編集では既存の値が入った状態で開く', async () => {
+    await renderApp([barber()]);
     const dialog = await openEdit('床屋');
     expect(within(dialog).getByLabelText('名前')).toHaveValue('床屋');
     expect(within(dialog).getByLabelText('メモ')).toHaveValue('駅前');
     expect(within(dialog).getByRole('radio', { name: 'はさみ' })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: '青緑' })).toBeChecked();
-
-    await type(dialog, '名前', 'ヘアカット');
-    await fireEvent.click(within(dialog).getByRole('radio', { name: 'ピンク' }));
-    await fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
-    await vi.advanceTimersByTimeAsync(1_000);
-
-    expect(await repo.getItem('a')).toMatchObject({
-      name: 'ヘアカット',
-      color: 'pink',
-      icon: 'scissors',
-      history: [NOW - 23 * DAY],
-      order: 0,
-    });
-    expect(screen.getByRole('dialog', { name: 'ヘアカット' })).toBeInTheDocument();
-  });
-
-  it('キャンセル（閉じる）すると変更は保存されない', async () => {
-    const { repo } = await renderApp([barber()]);
-    const dialog = await openEdit('床屋');
-    await type(dialog, '名前', '変更');
-    await fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect((await repo.getItem('a'))?.name).toBe('床屋');
   });
 
   it('メモが 201 文字ならエラー', async () => {
@@ -354,8 +331,8 @@ describe('F-EDIT-04 F-LIST-05 プリセット', () => {
   });
 });
 
-describe('F-EDIT-05 名前の検証', () => {
-  it('名前が空なら保存できずエラーを表示する', async () => {
+describe('F-EDIT-05 名前・メモの検証', () => {
+  it('追加時: 名前が空なら追加できずエラーを表示する', async () => {
     const { repo } = await renderApp();
     const dialog = await openAdd();
     await type(dialog, '名前', '   ');
@@ -366,7 +343,7 @@ describe('F-EDIT-05 名前の検証', () => {
     expect(screen.getByRole('dialog', { name: '項目を追加' })).toBeInTheDocument();
   });
 
-  it('名前の入力欄は aria-invalid になり、直すとエラーが消える', async () => {
+  it('追加時: 名前の入力欄は aria-invalid になり、直すとエラーが消える', async () => {
     await renderApp();
     const dialog = await openAdd();
     await fireEvent.click(within(dialog).getByRole('button', { name: '追加する' }));
@@ -374,6 +351,178 @@ describe('F-EDIT-05 名前の検証', () => {
     expect(within(dialog).getByLabelText('名前')).toHaveAttribute('aria-invalid', 'true');
     await type(dialog, '名前', '床屋');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('F-EDIT-05 編集時の検証（閉じたら満たさない欄だけ元に戻す）', () => {
+  it('名前欄から離れると、空のエラーを表示する', async () => {
+    await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    const input = within(dialog).getByLabelText('名前');
+    await type(dialog, '名前', ' ');
+    await fireEvent.blur(input);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('名前を入力してください');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    await type(dialog, '名前', '床屋');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('名前を空のまま閉じると、名前だけ元に戻して他の変更は反映し、トーストで知らせる', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', '');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: 'ピンク' }));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    expect(await repo.getItem('a')).toMatchObject({ name: '床屋', color: 'pink' });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '「床屋」を変更しました（名前は空のため元に戻しました）',
+    );
+    expect(screen.getByRole('button', { name: '取り消す' })).toBeInTheDocument();
+  });
+
+  it('名前を空にしただけなら、トーストで知らせるだけで取り消しはない', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', '   ');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    expect((await repo.getItem('a'))?.name).toBe('床屋');
+    expect(screen.getByRole('status')).toHaveTextContent('名前は空のため元に戻しました');
+    expect(screen.queryByRole('button', { name: '取り消す' })).not.toBeInTheDocument();
+  });
+
+  it('メモが 201 文字のまま閉じると、メモだけ元に戻す', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', 'ヘアカット');
+    await type(dialog, 'メモ', 'a'.repeat(201));
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    expect(await repo.getItem('a')).toMatchObject({ name: 'ヘアカット', memo: '駅前' });
+    expect(screen.getByRole('status')).toHaveTextContent('メモは200文字を超えるため元に戻しました');
+  });
+});
+
+describe('F-EDIT-07 閉じたら反映（保存ボタンなし）・取り消し', () => {
+  it('編集には保存ボタンがなく、右上は「完了」。追加は閉じるボタンと「追加する」', async () => {
+    await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    expect(within(dialog).queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: '閉じる' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '完了' })).toBeInTheDocument();
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: '床屋' })).getByRole('button', { name: '閉じる' }),
+    );
+    await closedAll();
+    const add = await openAdd();
+    expect(within(add).getByRole('button', { name: '閉じる' })).toBeInTheDocument();
+    expect(within(add).getByRole('button', { name: '追加する' })).toBeInTheDocument();
+    expect(within(add).queryByRole('button', { name: '完了' })).not.toBeInTheDocument();
+  });
+
+  it('「完了」で閉じると反映して詳細に戻り、取り消し付きトーストを出す', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', ' ヘアカット ');
+    await fireEvent.click(within(dialog).getByRole('radio', { name: 'ピンク' }));
+    await fireEvent.click(within(dialog).getByRole('radio', { name: '電池' }));
+    await type(dialog, 'メモ', '予約制');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await repo.getItem('a')).toMatchObject({
+      name: 'ヘアカット',
+      color: 'pink',
+      icon: 'battery',
+      memo: '予約制',
+      history: [NOW - 23 * DAY],
+      order: 0,
+    });
+    expect(screen.getByRole('dialog', { name: 'ヘアカット' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('「ヘアカット」を変更しました');
+  });
+
+  it('取り消すと開く前の値に戻る（保存も戻る）', async () => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', 'ヘアカット');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
+    await flush();
+    expect(await repo.getItem('a')).toEqual(barber());
+    expect(getCard('床屋')).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      '背景のタップ',
+      async () => {
+        await fireEvent.click(document.querySelector('.backdrop') as Element);
+      },
+    ],
+    [
+      'Esc キー',
+      async (dialog: HTMLElement) => {
+        await fireEvent.keyDown(dialog, { key: 'Escape' });
+      },
+    ],
+    [
+      '名前欄の確定キー',
+      async (dialog: HTMLElement) => {
+        const form = within(dialog).getByLabelText('名前').closest('form') as HTMLFormElement;
+        await fireEvent.submit(form);
+      },
+    ],
+  ])('%s で閉じても反映する', async (_label, close) => {
+    const { repo } = await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', 'ヘアカット');
+    await close(dialog);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await repo.getItem('a'))?.name).toBe('ヘアカット');
+    expect(screen.queryByRole('dialog', { name: '項目を編集' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'ヘアカット' })).toBeInTheDocument();
+  });
+
+  it('変更がなければトーストを出さない', async () => {
+    await renderApp([barber()]);
+    const dialog = await openEdit('床屋');
+    await type(dialog, '名前', ' 床屋 ');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    expect(screen.getByRole('status')).not.toHaveTextContent('変更しました');
+    expect(screen.queryByRole('button', { name: '取り消す' })).not.toBeInTheDocument();
+  });
+
+  it('F-SORT-06 並び替えてから取り消しても、並び順は戻らない', async () => {
+    const { repo } = await renderApp([
+      makeItem('x', { name: 'A', order: 0 }),
+      makeItem('y', { name: 'B', order: 1 }),
+    ]);
+    const dialog = await openEdit('A');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '下へ移動' }));
+    await flush();
+    await type(dialog, '名前', 'A2');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '完了' }));
+    await flush();
+    expect(cardNames()).toEqual(['B', 'A2']);
+    await fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
+    await flush();
+    expect(cardNames()).toEqual(['B', 'A']);
+    expect((await repo.getItem('x'))?.name).toBe('A');
+  });
+
+  it('追加画面を閉じるボタンで閉じても追加しない', async () => {
+    const { repo } = await renderApp();
+    const dialog = await openAdd();
+    await type(dialog, '名前', '床屋');
+    await fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    await closedAll();
+    expect(await repo.listItems()).toEqual([]);
   });
 });
 

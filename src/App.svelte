@@ -73,12 +73,20 @@ function openEdit(item: Item) {
   edit = { mode: 'edit', item, key: ++editSeq };
 }
 
-/** 編集を閉じたら詳細に戻る（追加・削除のときは一覧に戻る） */
+// F-EDIT-07: 編集中のフォーム（閉じるときに反映する内容を受け取る）
+let editForm: { collect: EditSheet['collect'] } | undefined = $state();
+
+/** 編集を閉じたら変更を反映して詳細に戻る（追加・削除のときは一覧に戻る） */
 function closeEdit() {
   const target = edit;
+  if (!target) return;
   edit = null;
-  if (target?.mode === 'edit' && app.items.some((i) => i.id === target.item.id)) {
+  if (target.mode === 'edit' && app.items.some((i) => i.id === target.item.id)) {
     detailId = target.item.id;
+    if (editForm) {
+      const { fields, note } = editForm.collect();
+      app.updateItem(target.item.id, fields, note);
+    }
   }
 }
 
@@ -209,11 +217,15 @@ onMount(() => {
     {#if editShown}
       <div class="sheet-header">
         <h2 id="edit-title">{editShown.mode === 'add' ? '項目を追加' : '項目を編集'}</h2>
-        <button class="close" type="button" aria-label="閉じる" onclick={closeEdit}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+        {#if editShown.mode === 'edit'}
+          <button class="text-button" type="button" onclick={closeEdit}>完了</button>
+        {:else}
+          <button class="close" type="button" aria-label="閉じる" onclick={closeEdit}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        {/if}
       </div>
     {/if}
   {/snippet}
@@ -233,16 +245,14 @@ onMount(() => {
       {:else}
         {@const id = editShown.item.id}
         <EditSheet
+          bind:this={editForm}
           mode="edit"
           initial={editShown.item}
           getNow={clock}
           canMoveUp={editIndex > 0}
           canMoveDown={editIndex >= 0 && editIndex < app.sorted.length - 1}
           onMove={(delta) => app.move(id, delta)}
-          onSave={async (fields) => {
-            await app.updateItem(id, fields);
-            closeEdit();
-          }}
+          onDone={closeEdit}
           onDelete={() => {
             edit = null;
             app.deleteItem(id);

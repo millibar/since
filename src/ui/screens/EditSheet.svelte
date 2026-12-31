@@ -16,7 +16,7 @@ import { formatDateTimeShort, parseDateTimeLocal, toDateTimeLocal } from '../../
 import type { Preset } from '../../domain/presets';
 import { validateRecordTime, yesterdayAt } from '../../domain/recordTime';
 import type { Item } from '../../domain/types';
-import { validateMemo, validateName } from '../../domain/validate';
+import { MEMO_MAX, NAME_MAX, validateMemo, validateName } from '../../domain/validate';
 import IconBadge from '../components/IconBadge.svelte';
 import Icon from '../icons/Icon.svelte';
 import { showPickerOnClick } from '../picker';
@@ -32,7 +32,7 @@ let {
   canMoveUp = false,
   canMoveDown = false,
   onAdd,
-  onSave,
+  onDone,
   onDelete,
   onMove,
 }: {
@@ -43,7 +43,8 @@ let {
   /** F-EDIT-03: 表示用の現在時刻（一覧と同じ時計で更新される）。省略時は開いたときの時刻 */
   now?: number;
   onAdd?: (draft: ItemDraft) => void;
-  onSave?: (fields: Fields) => void;
+  /** F-EDIT-07: 編集時、名前欄の確定キーで閉じる（反映は閉じる側が collect() で行う） */
+  onDone?: () => void;
   onDelete?: () => void;
   /** F-SORT-06: 並び順を 1 つ動かす（編集時のみ。押すとすぐ反映・保存する） */
   canMoveUp?: boolean;
@@ -106,23 +107,61 @@ function lastDone(at: number): { ok: true; history: number[] } | { ok: false; er
   return result.ok ? { ok: true, history: [result.value] } : result;
 }
 
+/** F-EDIT-05: 編集時は入力欄から離れたときに検証してエラーを出す */
+function checkName() {
+  if (mode !== 'edit') return;
+  const n = validateName(name);
+  nameError = n.ok ? '' : n.error;
+}
+function checkMemo() {
+  if (mode !== 'edit') return;
+  const m = validateMemo(memo);
+  memoError = m.ok ? '' : m.error;
+}
+
+/**
+ * F-EDIT-05/07: 編集を閉じるときの反映内容。条件を満たさない欄は開いたときの値に戻し、
+ * その旨を note で返す（呼び出し側がトーストで知らせる）
+ */
+export function collect(): { fields: Fields; note: string } {
+  const notes: string[] = [];
+  const n = validateName(name);
+  const m = validateMemo(memo);
+  if (!n.ok) {
+    notes.push(
+      name.trim() === ''
+        ? '名前は空のため元に戻しました'
+        : `名前は${NAME_MAX}文字を超えるため元に戻しました`,
+    );
+  }
+  if (!m.ok) notes.push(`メモは${MEMO_MAX}文字を超えるため元に戻しました`);
+  const fields = {
+    name: n.ok ? n.value : (initial?.name ?? ''),
+    icon,
+    color,
+    memo: m.ok ? m.value : initial && 'memo' in initial ? initial.memo : '',
+  };
+  return { fields, note: notes.join('。') };
+}
+
 function submit(e: SubmitEvent) {
   e.preventDefault();
+  if (mode === 'edit') {
+    onDone?.();
+    return;
+  }
   const n = validateName(name);
   const m = validateMemo(memo);
   nameError = n.ok ? '' : n.error;
   memoError = m.ok ? '' : m.error;
   let history: number[] = [];
-  if (mode === 'add') {
-    const last = lastDone(getNow());
-    timeError = last.ok ? '' : last.error;
-    if (last.ok) history = last.history;
-  }
+  const last = lastDone(getNow());
+  timeError = last.ok ? '' : last.error;
+  if (last.ok) history = last.history;
   if (!n.ok || !m.ok || timeError) return;
 
   const fields = { name: n.value, icon, color, memo: m.value };
-  if (mode === 'add') onAdd?.({ ...fields, history });
-  else onSave?.(fields);
+  onAdd?.({ ...fields, history });
 }
 </script>
 
@@ -139,7 +178,11 @@ function submit(e: SubmitEvent) {
         placeholder="例: 床屋"
         aria-invalid={nameError ? 'true' : undefined}
         aria-describedby={nameError ? 'name-error' : undefined}
-        oninput={() => (nameError = '')}
+        oninput={() => {
+          if (mode === 'edit' && nameError) checkName();
+          else nameError = '';
+        }}
+        onblur={checkName}
       >
     </label>
   </div>
@@ -184,7 +227,11 @@ function submit(e: SubmitEvent) {
       bind:value={memo}
       placeholder="任意"
       aria-invalid={memoError ? 'true' : undefined}
-      oninput={() => (memoError = '')}
+      oninput={() => {
+        if (mode === 'edit' && memoError) checkMemo();
+        else memoError = '';
+      }}
+      onblur={checkMemo}
     ></textarea>
   </label>
   {#if memoError}
@@ -227,7 +274,9 @@ function submit(e: SubmitEvent) {
     </div>
   {/if}
 
-  <button class="submit" type="submit">{mode === 'add' ? '追加する' : '保存'}</button>
+  {#if mode === 'add'}
+    <button class="submit" type="submit">追加する</button>
+  {/if}
 
   {#if mode === 'edit' && onMove}
     <div class="group">

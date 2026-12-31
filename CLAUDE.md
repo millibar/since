@@ -4,10 +4,10 @@
 
 ## ドキュメント
 
-- `docs/spec.md` — 仕様書 v0.9（要件 ID 付き。**正はこちら**）
+- `docs/spec.md` — 仕様書 v1.0（要件 ID 付き。**正はこちら**）
 - `docs/tech-stack.md` — 技術スタック決定記録
 - `docs/plan.md` — 実装計画（v0.2 承認済み）
-- `docs/test-plan.md` — テスト計画 v0.7（要件 ID ⇔ テストケースの対応表）
+- `docs/test-plan.md` — テスト計画 v0.8（要件 ID ⇔ テストケースの対応表）
 
 ## 技術スタック
 
@@ -70,7 +70,7 @@ Vite + TypeScript + Svelte 5 / vite-plugin-pwa / IndexedDB (idb) / date-fns / Vi
 - スワイプで削除（F-SWIPE / F-DETAIL-06）: 判定は `src/domain/swipe.ts`、状態は `src/ui/swipe.svelte.ts` の `createSwipe`（開いている行 1 つ・閉じる契機: window の pointerdown（開いた行以外）・click（削除ボタン以外）・focusin（ほかの行）・scroll（capture でシートも）・Esc）、見た目は `SwipeRow`（`touch-action: pan-y`、`focusable` なら削除ボタンを Tab で選べてフォーカスで開く）。指の追跡は使う側（`SortableList` は長押しと併用、`DetailSheet` の履歴）。開いた状態のクラスは `is-open`（カードの `.open` ボタンと重ねない）。
 - 履歴の日時変更（F-DETAIL-05）: 透明な datetime-local を重ね、入力中は表示だけ変えて blur で 1 回反映（マウスのピッカーは change で blur、シートを閉じたときも反映）。ピッカーは `src/ui/picker.ts` の `showPickerOnClick`。jsdom では `inert` が属性に反映されないのでテストはプロパティで見る
 - 設定: `SettingsSheet`（並び順・書き出し・復元・アプリ情報）。書き出しは `src/ui/saveFile.ts`（共有シートでファイルを渡せれば共有、なければダウンロード）。バージョン表示は `__APP_VERSION__`（vite の define、型は `src/env.d.ts`）
-- 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。追加時の「最後にやった日時」は「今」「昨日」＋常時表示の日時（`formatDateTimeShort` の表記の上に透明な datetime-local を重ねる。「今」の間は App の `now` で自動更新、記録は押した瞬間の時刻）。詳細 →「編集」→ 保存/閉じるで詳細に戻る、削除で一覧へ
+- 追加・編集: `EditSheet`（ネイティブ radio を見た目だけ隠して使う。E2E ではラベルをタップして選ぶ）。追加時の「最後にやった日時」は「今」「昨日」＋常時表示の日時（`formatDateTimeShort` の表記の上に透明な datetime-local を重ねる。「今」の間は App の `now` で自動更新、記録は押した瞬間の時刻）。詳細 →「編集」→ 閉じると詳細に戻る、削除で一覧へ。編集に保存ボタンはなく（F-EDIT-07）、右上は「完了」。どの閉じ方でも App の `closeEdit` が `EditSheet` の `collect()`（`bind:this`）で内容を受け取り `app.updateItem(id, fields, note)` で 1 回反映（変更なしならトーストなし、満たさない欄は元に戻して note で知らせる）
 - 詳細: 記録ボタンは置かない（v0.5。記録はカードからのみ、過去日時は履歴で修正）。「上へ/下へ移動」は `EditSheet`（編集時）にある。`BottomSheet`（つまみ・ヘッダー部分の下スワイプ / 背景 / Esc / 閉じるボタン、フォーカスの移動と復帰、背景 `main` は inert）、`DetailSheet`。トーストは z-index 30 でシートより手前
 - Biome は Svelte の `<script>` 内を字下げなしで整形する（置換で編集するときは注意）
 - 開発用: `npm run dev` で `/?demo` を開くとサンプルデータが入る。`node scripts/screenshots.ts <出力先>`（開発サーバー起動中）で確認用スクリーンショット
