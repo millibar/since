@@ -138,19 +138,24 @@ export function createAppState(repo: Repository, clock: () => number = () => Dat
       return recordAt(id, clock());
     },
 
-    /** F-DETAIL-03: index 番目の記録の日時を修正する（未来は拒否） */
+    /** F-DETAIL-05: index 番目の記録の日時を変更する（未来は拒否、取り消し可） */
     async editRecord(id: string, index: number, t: number): Promise<Result<number>> {
       now = clock();
       const checked = validateRecordTime(t, now);
       const before = find(id);
-      if (!checked.ok || !before)
-        return checked.ok ? { ok: false, error: '項目がありません' } : checked;
+      if (!checked.ok) {
+        showToast(checked.error); // F-REC-05 / F-DETAIL-05: 未来の日時はトーストで知らせる
+        return checked;
+      }
+      if (!before) return { ok: false, error: '項目がありません' };
       const after: Item = { ...before, history: replaceRecord(before.history, index, t) };
-      if (!(await saveItem(before, after))) return { ok: false, error: '保存できませんでした' };
+      if (!(await saveItem(before, after, '記録の日時を変更しました'))) {
+        return { ok: false, error: '保存できませんでした' };
+      }
       return checked;
     },
 
-    /** F-DETAIL-03: index 番目の記録を削除する（取り消し可） */
+    /** F-DETAIL-06: index 番目の記録を削除する（取り消し可） */
     async deleteRecord(id: string, index: number) {
       const before = find(id);
       if (!before) return;

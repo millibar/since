@@ -52,7 +52,7 @@ function recordItem(dialog: HTMLElement, label: string): HTMLElement {
 }
 
 const isOpen = (dialog: HTMLElement, label: string) =>
-  recordItem(dialog, label).querySelector('.swipe-row')?.classList.contains('open') ?? false;
+  recordItem(dialog, label).querySelector('.swipe-row')?.classList.contains('is-open') ?? false;
 
 /** 日時を入れてフォーカスを外す（ピッカーを閉じた） */
 async function editDate(input: HTMLInputElement, value: string) {
@@ -187,7 +187,7 @@ describe('F-DETAIL-05 履歴の日時をピッカーで変更（閉じたら反�
     await flush();
     expect(recordTexts(dialog)[0]).toContain('2026/12/12(土) 7:00');
     expect((await repo.getItem('a'))?.history[0]).toBe(at(2026, 12, 10, 10));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent('記録の日時を変更しました');
   });
 
   it('入力中にシートを閉じても反映する', async () => {
@@ -208,7 +208,7 @@ describe('F-DETAIL-05 履歴の日時をピッカーで変更（閉じたら反�
     input.focus();
     await fireEvent.blur(input);
     await flush();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent('記録の日時を変更しました');
   });
 
   it('カードで記録した最新の記録を昨日に直すと、最終実施日と一覧の経過も変わる', async () => {
